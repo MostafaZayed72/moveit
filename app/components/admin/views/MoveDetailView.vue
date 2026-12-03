@@ -342,9 +342,9 @@
 
         <!-- Horizontal Stepper Row -->
         <div class="relative py-2">
-          <div class="hidden md:block absolute top-[28px] left-[60px] right-[60px] h-1 bg-slate-200 -translate-y-1/2 z-0"></div>
+          <div class="hidden md:block absolute top-[28px] left-[45px] right-[45px] h-1 bg-slate-200 -translate-y-1/2 z-0"></div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 relative z-10 text-center">
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3 relative z-10 text-center">
             <div v-for="step in dynamicTimelineSteps" :key="step.id" class="flex flex-col items-center">
               <div 
                 class="w-12 h-12 rounded-full flex items-center justify-center shadow-md ring-4 transition-all cursor-pointer"
@@ -353,12 +353,23 @@
                 title="Click to Start / Stop stage timer"
               >
                 <svg v-if="step.completed && activeTimerStage !== step.id" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                <span v-else-if="activeTimerStage === step.id" class="text-xs font-black text-white">⏸</span>
+                <span v-else-if="activeTimerStage === step.id" class="text-[11px] font-black text-white font-mono">{{ formatSeconds(liveElapsedSeconds) }}</span>
                 <span v-else class="text-xs font-bold">{{ step.number }}</span>
               </div>
               <span class="text-xs font-bold text-slate-900 mt-2.5">{{ step.title }}</span>
               <span class="text-[11px] font-medium" :class="step.active || activeTimerStage === step.id ? 'text-blue-600 font-bold' : 'text-slate-500'">{{ step.time }}</span>
               <span v-if="step.duration" class="text-[10px] text-slate-400 font-medium">{{ step.duration }}</span>
+            </div>
+          </div>
+
+          <!-- Live Running Stage Pill -->
+          <div v-if="activeTimerStage" class="mt-4 flex items-center justify-center">
+            <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+              <span class="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
+              <span>Tracking "{{ activeTimerStageLabel }}": <span class="font-mono font-black">{{ formatSeconds(liveElapsedSeconds) }}</span></span>
+              <button @click="toggleStageTimer(activeTimerStage)" class="px-2.5 py-0.5 rounded-lg bg-red-600 text-white text-[11px] font-black cursor-pointer hover:bg-red-700">
+                ⏹ Stop &amp; Save
+              </button>
             </div>
           </div>
         </div>
@@ -1131,32 +1142,69 @@
           </div>
         </div>
 
-        <!-- Milestone Inputs -->
+        <!-- Milestone Dropdown Selectors (No manual typing needed) -->
         <div class="grid grid-cols-2 gap-3 text-xs">
           <div>
             <label class="block font-bold text-slate-700 mb-1">1. Arrived Time</label>
-            <input v-model="customSchedule.arrived" placeholder="08:00" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <select v-model="timelineBuilder.arrivedStart" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option v-for="t in arrivalTimeOptions" :key="t" :value="t">{{ t }}</option>
+            </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">2. Loading Window</label>
-            <input v-model="customSchedule.loading" placeholder="08:15 - 10:00" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <label class="block font-bold text-slate-700 mb-1">2. Loading Duration</label>
+            <select v-model.number="timelineBuilder.loadingMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option v-for="d in workDurationOptions" :key="d.mins" :value="d.mins">{{ d.label }}</option>
+            </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">3. Driving Window</label>
-            <input v-model="customSchedule.driving" placeholder="10:00 - 14:30" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <label class="block font-bold text-slate-700 mb-1">3. Driving Outbound</label>
+            <select v-model.number="timelineBuilder.drivingMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option v-for="d in driveDurationOptions" :key="d.mins" :value="d.mins">{{ d.label }}</option>
+            </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">4. Unloading Window</label>
-            <input v-model="customSchedule.unloading" placeholder="14:30 - 16:00" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <label class="block font-bold text-slate-700 mb-1">Mid-Route Stop / Break</label>
+            <select v-model.number="timelineBuilder.stopMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option :value="0">None (0m)</option>
+              <option :value="15">15 mins</option>
+              <option :value="30">30 mins</option>
+              <option :value="45">45 mins</option>
+              <option :value="60">1 hour</option>
+            </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">5. Assembly Window</label>
-            <input v-model="customSchedule.assembly" placeholder="16:00 - 16:45" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <label class="block font-bold text-slate-700 mb-1">4. Unloading Duration</label>
+            <select v-model.number="timelineBuilder.unloadingMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option v-for="d in workDurationOptions" :key="d.mins" :value="d.mins">{{ d.label }}</option>
+            </select>
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">6. Completed Time</label>
-            <input v-model="customSchedule.completed" placeholder="16:45" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900" />
+            <label class="block font-bold text-slate-700 mb-1">5. Assembly Duration</label>
+            <select v-model.number="timelineBuilder.assemblyMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option :value="0">None (0m)</option>
+              <option v-for="d in workDurationOptions" :key="d.mins" :value="d.mins">{{ d.label }}</option>
+            </select>
           </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">6. Return Trip (Driving Back)</label>
+            <select v-model.number="timelineBuilder.returnMins" @change="recomputeScheduleFromDropdowns" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 cursor-pointer">
+              <option :value="0">None (0m)</option>
+              <option v-for="d in driveDurationOptions" :key="d.mins" :value="d.mins">{{ d.label }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">7. Completed Time</label>
+            <input v-model="customSchedule.completed" readonly class="w-full p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl font-black text-emerald-800" />
+          </div>
+        </div>
+
+        <!-- Live Calculated Preview Strip -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1">
+          <div class="flex justify-between"><span>Loading:</span><strong class="text-slate-900">{{ customSchedule.loading }}</strong></div>
+          <div class="flex justify-between"><span>Driving Outbound:</span><strong class="text-slate-900">{{ customSchedule.driving }}</strong></div>
+          <div class="flex justify-between"><span>Unloading:</span><strong class="text-slate-900">{{ customSchedule.unloading }}</strong></div>
+          <div class="flex justify-between"><span>Assembly:</span><strong class="text-slate-900">{{ customSchedule.assembly }}</strong></div>
+          <div class="flex justify-between"><span>Return Trip:</span><strong class="text-slate-900">{{ customSchedule.returnTrip }}</strong></div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1655,7 +1703,17 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block font-bold text-slate-700 mb-1">Assigned Vehicle</label>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Assigned Vehicle</label>
+                <a
+                  :href="adremAvailabilityUrl"
+                  target="_blank"
+                  rel="noopener"
+                  class="text-[10px] font-bold text-blue-600 hover:underline"
+                >
+                  Check Adrem Availability ↗
+                </a>
+              </div>
               <select v-model="crewDraft.vehicle" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none">
                 <option v-for="v in availableVehicles" :key="v" :value="v">{{ v }}</option>
               </select>
@@ -1829,14 +1887,38 @@ const availableCoordinators = computed(() => {
 })
 
 const availableVehicles = [
-  'Ford Transit (SMEK 25)',
-  'Mercedes Sprinter (MV-02-NL)',
-  'Box Truck 35m³ (MV-03-NL)',
+  'VW Crafter CC Furniture Box / Lift — 19.4 m³ (4.30×2.10×2.15m • 540kg)',
+  'Citroën Jumper CC Furniture Box / Lift — 19.4 m³ (4.30×2.10×2.15m • 750kg)',
+  'Opel Movano L2H2 — 10.2 m³ (3.08×1.76×1.89m)',
+  'Citroën Jumper 30 L2H2 (U) — 9.6 m³ (3.05×1.70×1.85m • 1040kg)',
+  'Citroën Jumper 28 L1H1 (T) — 6.3 m³ (2.30×1.70×1.60m • 975kg)',
+  'Citroën Jumpy M 135 (S) — 5.2 m³ (2.30×1.60×1.40m • 1000kg)',
+  'Mercedes Citan 108 CDi (R) — 2.4 m³ (1.45×1.40×1.20m • 675kg)',
+  'Citroën Berlingo Van (R) — 2.4 m³ (1.45×1.40×1.20m • 675kg)',
+  'Ford Transit — 15 m³ (SMEK 25)',
   'Moving Lift 27m (LIFT-01)'
 ]
 
+const adremAvailabilityUrl = computed(() => {
+  const dateStr = activeJob.value?.movingDate && /^\d{4}-\d{2}-\d{2}$/.test(activeJob.value.movingDate)
+    ? activeJob.value.movingDate
+    : new Date().toISOString().split('T')[0]
+  const nextDay = new Date(new Date(dateStr).getTime() + 86400000).toISOString().split('T')[0]
+  return `https://adremlimburg.nl/resultaten/?vehicle_type=Bestelbus&pickup_location=1&pickup_date=${dateStr}&pickup_time=09%3A00&drop_off_date=${nextDay}&drop_off_time=09%3A00`
+})
+
+const localAssignedTeamOverride = ref(null)
+const localAssignedVehicleOverride = ref('')
+
+watch(() => props.job?.id, () => {
+  localAssignedTeamOverride.value = null
+  localAssignedVehicleOverride.value = ''
+})
+
 const assignedCrewList = computed(() => {
-  const saved = activeJob.value.assignedTeam || activeJob.value.raw?.form_data?.assigned_team || activeJob.value.raw?.assigned_team
+  const saved = localAssignedTeamOverride.value !== null
+    ? localAssignedTeamOverride.value
+    : (activeJob.value.assignedTeam || activeJob.value.raw?.form_data?.assigned_team || activeJob.value.raw?.assigned_team)
   if (Array.isArray(saved) && saved.length > 0) {
     return saved.map(item => {
       if (typeof item === 'string') {
@@ -1850,12 +1932,12 @@ const assignedCrewList = computed(() => {
 })
 
 const displayVehicleName = computed(() => {
-  const raw = activeJob.value.vehicle || activeJob.value.raw?.assigned_vehicle || 'Ford Transit (SMEK 25)'
+  const raw = localAssignedVehicleOverride.value || activeJob.value.vehicle || activeJob.value.raw?.assigned_vehicle || 'Ford Transit — 15 m³ (SMEK 25)'
   return String(raw).split('(')[0].trim() || 'Ford Transit'
 })
 
 const displayVehiclePlate = computed(() => {
-  const raw = activeJob.value.vehicle || activeJob.value.raw?.assigned_vehicle || 'Ford Transit (SMEK 25)'
+  const raw = localAssignedVehicleOverride.value || activeJob.value.vehicle || activeJob.value.raw?.assigned_vehicle || 'Ford Transit — 15 m³ (SMEK 25)'
   const match = String(raw).match(/\(([^)]+)\)/)
   return match ? match[1] : 'SMEK 25'
 })
@@ -1942,6 +2024,8 @@ const saveCrewAssignment = () => {
     const found = availableTeamMembers.value.find(m => m.name === name)
     return { name, role: found?.role || 'Mover' }
   })
+  localAssignedTeamOverride.value = teamObjects
+  localAssignedVehicleOverride.value = crewDraft.value.vehicle
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
@@ -2207,14 +2291,58 @@ const activeTimerStage = ref('')
 const liveElapsedSeconds = ref(0)
 let timerInterval = null
 
-const fieldStageTimers = ref([
-  { id: 'arrived', label: '1. Arrival', seconds: 900, startedAt: '08:00' },
-  { id: 'loading', label: '2. Loading', seconds: 6300, startedAt: '08:15' },
-  { id: 'driving', label: '3. Driving', seconds: 5400, startedAt: '10:00' },
-  { id: 'unloading', label: '4. Unloading', seconds: 4500, startedAt: '11:30' },
-  { id: 'assembly', label: '5. Assembly', seconds: 2700, startedAt: '12:45' },
-  { id: 'break', label: '☕ Break', seconds: 1800, startedAt: '11:00' }
+const defaultFieldStages = () => ([
+  { id: 'arrived', label: '1. Arrival', seconds: 0, startedAt: '' },
+  { id: 'loading', label: '2. Loading', seconds: 0, startedAt: '' },
+  { id: 'driving', label: '3. Driving', seconds: 0, startedAt: '' },
+  { id: 'unloading', label: '4. Unloading', seconds: 0, startedAt: '' },
+  { id: 'assembly', label: '5. Assembly', seconds: 0, startedAt: '' },
+  { id: 'return_trip', label: '6. Return Trip', seconds: 0, startedAt: '' },
+  { id: 'break', label: '☕ Break', seconds: 0, startedAt: '' }
 ])
+
+const fieldStageTimers = ref(defaultFieldStages())
+
+const activeTimerStageLabel = computed(() => {
+  const found = fieldStageTimers.value.find(s => s.id === activeTimerStage.value)
+  return found ? found.label : activeTimerStage.value
+})
+
+const getTimerStorageKey = (jobId) => `moveit_live_timer_${jobId || 'default'}`
+
+const restoreRunningTimer = (jobId) => {
+  if (!import.meta.client || !jobId) return
+  try {
+    const raw = localStorage.getItem(getTimerStorageKey(jobId))
+    if (!raw) return
+    const parsed = JSON.parse(raw)
+    if (parsed && parsed.stageId && parsed.startedAtMs) {
+      activeTimerStage.value = parsed.stageId
+      liveElapsedSeconds.value = Math.max(0, Math.floor((Date.now() - parsed.startedAtMs) / 1000))
+      if (timerInterval) clearInterval(timerInterval)
+      timerInterval = setInterval(() => {
+        liveElapsedSeconds.value = Math.max(0, Math.floor((Date.now() - parsed.startedAtMs) / 1000))
+      }, 1000)
+    }
+  } catch {}
+}
+
+watch(() => props.job?.id, (newId) => {
+  if (timerInterval) clearInterval(timerInterval)
+  activeTimerStage.value = ''
+  liveElapsedSeconds.value = 0
+
+  const savedLogs = props.job?.raw?.form_data?.time_logs
+  if (Array.isArray(savedLogs) && savedLogs.length > 0) {
+    fieldStageTimers.value = defaultFieldStages().map(def => {
+      const match = savedLogs.find(s => s.id === def.id)
+      return match ? { ...def, seconds: Number(match.seconds || 0), startedAt: match.startedAt || '' } : def
+    })
+  } else {
+    fieldStageTimers.value = defaultFieldStages()
+  }
+  restoreRunningTimer(newId)
+}, { immediate: true })
 
 const formatSeconds = (sec) => {
   const m = Math.floor(sec / 60)
@@ -2236,15 +2364,30 @@ const formattedTotalLoggedTime = computed(() => {
   return formatMinutesShort(totalSec)
 })
 
+const persistTimeLogsQuietly = () => {
+  if (!activeJob.value?.id) return
+  const workSec = fieldStageTimers.value.filter(s => s.id !== 'break').reduce((acc, s) => acc + s.seconds, 0)
+  const actualHours = Math.round((workSec / 3600) * 100) / 100
+  emit('update-status', {
+    id: activeJob.value.id,
+    actualHours,
+    timeLogs: fieldStageTimers.value.map(s => ({ ...s }))
+  })
+}
+
 const toggleStageTimer = (stageId) => {
   const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const jobId = activeJob.value?.id
+
   if (activeTimerStage.value === stageId) {
-    // Stop current timer
+    // Stop current timer and auto-save to Supabase
     const st = fieldStageTimers.value.find(s => s.id === stageId)
-    if (st) st.seconds += liveElapsedSeconds.value
+    if (st) st.seconds += Math.max(1, liveElapsedSeconds.value)
     activeTimerStage.value = ''
     liveElapsedSeconds.value = 0
     if (timerInterval) clearInterval(timerInterval)
+    if (import.meta.client && jobId) localStorage.removeItem(getTimerStorageKey(jobId))
+    persistTimeLogsQuietly()
     return
   }
 
@@ -2252,6 +2395,7 @@ const toggleStageTimer = (stageId) => {
   if (activeTimerStage.value) {
     const prev = fieldStageTimers.value.find(s => s.id === activeTimerStage.value)
     if (prev) prev.seconds += liveElapsedSeconds.value
+    persistTimeLogsQuietly()
   }
 
   if (timerInterval) clearInterval(timerInterval)
@@ -2263,33 +2407,27 @@ const toggleStageTimer = (stageId) => {
     currentStageObj.startedAt = nowStr
   }
 
+  const startedAtMs = Date.now()
+  if (import.meta.client && jobId) {
+    try {
+      localStorage.setItem(getTimerStorageKey(jobId), JSON.stringify({ stageId, startedAtMs }))
+    } catch {}
+  }
+
   timerInterval = setInterval(() => {
-    liveElapsedSeconds.value += 1
+    liveElapsedSeconds.value = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000))
   }, 1000)
 }
 
 const saveTimeLogsToSupabase = () => {
   if (activeTimerStage.value) {
     toggleStageTimer(activeTimerStage.value)
+  } else {
+    persistTimeLogsQuietly()
   }
   const workSec = fieldStageTimers.value.filter(s => s.id !== 'break').reduce((acc, s) => acc + s.seconds, 0)
   const actualHours = Math.round((workSec / 3600) * 100) / 100
-  const calculatedLabor = Math.round(actualHours * (activeJob.value.team || 2) * 19.5)
-
-  if (activeJob.value?.id) {
-    emit('update-status', {
-      id: activeJob.value.id,
-      actualHours,
-      timeLogs: fieldStageTimers.value,
-      costs: {
-        labor: calculatedLabor,
-        fuel: fuelCost.value,
-        tolls: tollsCost.value,
-        other: otherCost.value
-      }
-    })
-  }
-  alert(`Field crew time logs (${actualHours} hrs net working time) synced to Supabase!`)
+  alert(`Field crew time logs (${actualHours} hrs net working time) saved to Supabase!`)
 }
 
 onUnmounted(() => {
@@ -2302,8 +2440,82 @@ const customSchedule = ref({
   driving: '',
   unloading: '',
   assembly: '',
+  returnTrip: '',
   completed: ''
 })
+
+const arrivalTimeOptions = [
+  '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
+  '15:00', '15:30', '16:00', '16:30', '17:00', '18:00'
+]
+
+const workDurationOptions = [
+  { mins: 15, label: '15 mins' },
+  { mins: 30, label: '30 mins' },
+  { mins: 45, label: '45 mins' },
+  { mins: 60, label: '1 hour' },
+  { mins: 75, label: '1h 15m' },
+  { mins: 90, label: '1h 30m' },
+  { mins: 120, label: '2 hours' },
+  { mins: 150, label: '2h 30m' },
+  { mins: 180, label: '3 hours' },
+  { mins: 240, label: '4 hours' }
+]
+
+const driveDurationOptions = [
+  { mins: 15, label: '15 mins' },
+  { mins: 30, label: '30 mins' },
+  { mins: 45, label: '45 mins' },
+  { mins: 60, label: '1 hour' },
+  { mins: 90, label: '1h 30m' },
+  { mins: 120, label: '2 hours' },
+  { mins: 150, label: '2h 30m' },
+  { mins: 180, label: '3 hours' },
+  { mins: 210, label: '3h 30m' },
+  { mins: 240, label: '4 hours' },
+  { mins: 270, label: '4h 30m' },
+  { mins: 300, label: '5 hours' },
+  { mins: 360, label: '6 hours' }
+]
+
+const timelineBuilder = ref({
+  arrivedStart: '08:00',
+  loadingMins: 90,
+  drivingMins: 60,
+  stopMins: 0,
+  unloadingMins: 75,
+  assemblyMins: 45,
+  returnMins: 60
+})
+
+const addMinutesToTime = (hhmm, mins) => {
+  const [h, m] = String(hhmm || '08:00').split(':').map(Number)
+  const total = ((h || 8) * 60 + (m || 0) + Number(mins || 0)) % (24 * 60)
+  const outH = String(Math.floor(total / 60)).padStart(2, '0')
+  const outM = String(total % 60).padStart(2, '0')
+  return `${outH}:${outM}`
+}
+
+const recomputeScheduleFromDropdowns = () => {
+  const b = timelineBuilder.value
+  const arrivedAt = b.arrivedStart || '08:00'
+  const loadEnd = addMinutesToTime(arrivedAt, b.loadingMins)
+  const driveEnd = addMinutesToTime(loadEnd, b.drivingMins + (b.stopMins || 0))
+  const unloadEnd = addMinutesToTime(driveEnd, b.unloadingMins)
+  const assemblyEnd = b.assemblyMins > 0 ? addMinutesToTime(unloadEnd, b.assemblyMins) : unloadEnd
+  const returnEnd = b.returnMins > 0 ? addMinutesToTime(assemblyEnd, b.returnMins) : assemblyEnd
+
+  customSchedule.value = {
+    arrived: arrivedAt,
+    loading: `${arrivedAt} - ${loadEnd}`,
+    driving: `${loadEnd} - ${driveEnd}${b.stopMins > 0 ? ` (+${b.stopMins}m stop)` : ''}`,
+    unloading: `${driveEnd} - ${unloadEnd}`,
+    assembly: b.assemblyMins > 0 ? `${unloadEnd} - ${assemblyEnd}` : 'Skipped',
+    returnTrip: b.returnMins > 0 ? `${assemblyEnd} - ${returnEnd}` : 'Skipped',
+    completed: returnEnd
+  }
+}
 
 const dynamicTimelineSteps = computed(() => {
   const status = currentStatus.value
@@ -2311,21 +2523,17 @@ const dynamicTimelineSteps = computed(() => {
 
   const defaultArrived = '08:00'
   const defaultLoading = '08:15 - 10:00'
-  const defaultLoadingDuration = '(1h 45m)'
   const defaultDriving = `10:00 - ${metrics.distanceKm > 300 ? '14:30' : metrics.distanceKm > 150 ? '12:30' : '10:45'}`
-  const defaultDrivingDuration = `(${metrics.driveText})`
   const defaultUnloading = `${metrics.distanceKm > 300 ? '14:30 - 16:00' : metrics.distanceKm > 150 ? '12:30 - 13:45' : '10:45 - 12:00'}`
-  const defaultUnloadingDuration = '(1h 15m)'
   const defaultAssembly = `${metrics.distanceKm > 300 ? '16:00 - 16:45' : metrics.distanceKm > 150 ? '13:45 - 14:30' : '12:00 - 12:45'}`
-  const defaultAssemblyDuration = '(45m)'
-  const defaultCompleted = metrics.distanceKm > 300 ? '16:45' : metrics.distanceKm > 150 ? '14:30' : '12:45'
+  const defaultReturn = `${metrics.distanceKm > 300 ? '16:45 - 19:30' : metrics.distanceKm > 150 ? '14:30 - 16:30' : '12:45 - 13:15'}`
+  const defaultCompleted = metrics.distanceKm > 300 ? '19:30' : metrics.distanceKm > 150 ? '16:30' : '13:15'
 
-  const arrivedTime = customSchedule.value.arrived || defaultArrived
-  const loadingTime = customSchedule.value.loading || defaultLoading
-  const drivingTime = customSchedule.value.driving || defaultDriving
-  const unloadingTime = customSchedule.value.unloading || defaultUnloading
-  const assemblyTime = customSchedule.value.assembly || defaultAssembly
-  const completedTime = customSchedule.value.completed || defaultCompleted
+  const getLoggedLabel = (stageId, fallbackDuration) => {
+    const t = fieldStageTimers.value.find(s => s.id === stageId)
+    if (t && t.seconds > 0) return `Logged: ${formatMinutesShort(t.seconds)}`
+    return fallbackDuration
+  }
 
   const isCompleted = status === 'Completed'
   const isInProgress = status === 'In Progress' || status === 'In Transit'
@@ -2335,8 +2543,8 @@ const dynamicTimelineSteps = computed(() => {
       id: 'arrived',
       number: '1',
       title: 'Arrived',
-      time: arrivedTime,
-      duration: '',
+      time: customSchedule.value.arrived || defaultArrived,
+      duration: getLoggedLabel('arrived', ''),
       completed: isCompleted || isInProgress,
       active: false,
       badgeColor: (isCompleted || isInProgress) ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'
@@ -2345,8 +2553,8 @@ const dynamicTimelineSteps = computed(() => {
       id: 'loading',
       number: '2',
       title: 'Loading',
-      time: loadingTime,
-      duration: defaultLoadingDuration,
+      time: customSchedule.value.loading || defaultLoading,
+      duration: getLoggedLabel('loading', '(1h 45m)'),
       completed: isCompleted || (isInProgress && metrics.distanceKm > 300),
       active: false,
       badgeColor: (isCompleted || (isInProgress && metrics.distanceKm > 300)) ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'
@@ -2355,8 +2563,8 @@ const dynamicTimelineSteps = computed(() => {
       id: 'driving',
       number: '3',
       title: 'Driving',
-      time: drivingTime,
-      duration: defaultDrivingDuration,
+      time: customSchedule.value.driving || defaultDriving,
+      duration: getLoggedLabel('driving', `(${metrics.driveText})`),
       completed: isCompleted,
       active: isInProgress,
       badgeColor: isCompleted ? 'bg-emerald-500 text-white' : isInProgress ? 'bg-blue-600 text-white shadow-blue-500/50' : 'bg-slate-100 text-slate-700'
@@ -2365,8 +2573,8 @@ const dynamicTimelineSteps = computed(() => {
       id: 'unloading',
       number: '4',
       title: 'Unloading',
-      time: unloadingTime,
-      duration: defaultUnloadingDuration,
+      time: customSchedule.value.unloading || defaultUnloading,
+      duration: getLoggedLabel('unloading', '(1h 15m)'),
       completed: isCompleted,
       active: false,
       badgeColor: isCompleted ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'
@@ -2375,17 +2583,27 @@ const dynamicTimelineSteps = computed(() => {
       id: 'assembly',
       number: '5',
       title: 'Assembly',
-      time: assemblyTime,
-      duration: defaultAssemblyDuration,
+      time: customSchedule.value.assembly || defaultAssembly,
+      duration: getLoggedLabel('assembly', '(45m)'),
+      completed: isCompleted,
+      active: false,
+      badgeColor: isCompleted ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'
+    },
+    {
+      id: 'return_trip',
+      number: '6',
+      title: 'Return Trip',
+      time: customSchedule.value.returnTrip || defaultReturn,
+      duration: getLoggedLabel('return_trip', `(${metrics.driveText})`),
       completed: isCompleted,
       active: false,
       badgeColor: isCompleted ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'
     },
     {
       id: 'completed',
-      number: '6',
+      number: '7',
       title: 'Completed',
-      time: completedTime,
+      time: customSchedule.value.completed || defaultCompleted,
       duration: '',
       completed: isCompleted,
       active: false,
@@ -2407,8 +2625,8 @@ const timelineStatusBadge = computed(() => {
   return { text: 'Estimated Schedule', class: 'bg-amber-100 text-amber-800' }
 })
 
-watch(() => props.job, (newJob) => {
-  const saved = newJob?.raw?.form_data?.custom_schedule
+watch(() => props.job?.id, () => {
+  const saved = props.job?.raw?.form_data?.custom_schedule
   if (saved) {
     customSchedule.value = {
       arrived: saved.arrived || '',
@@ -2416,14 +2634,18 @@ watch(() => props.job, (newJob) => {
       driving: saved.driving || '',
       unloading: saved.unloading || '',
       assembly: saved.assembly || '',
+      returnTrip: saved.returnTrip || '',
       completed: saved.completed || ''
     }
   } else {
-    customSchedule.value = { arrived: '', loading: '', driving: '', unloading: '', assembly: '', completed: '' }
+    recomputeScheduleFromDropdowns()
   }
 }, { immediate: true })
 
 const saveTimelineSchedule = () => {
+  if (!customSchedule.value.arrived) {
+    recomputeScheduleFromDropdowns()
+  }
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
@@ -2580,33 +2802,13 @@ const generateEditedInvoicePDF = () => {
 
 const applyPreset = (preset) => {
   if (preset === 'morning') {
-    customSchedule.value = {
-      arrived: '08:00',
-      loading: '08:15 - 09:45',
-      driving: '09:45 - 10:15',
-      unloading: '10:15 - 11:30',
-      assembly: '11:30 - 12:15',
-      completed: '12:15'
-    }
+    timelineBuilder.value = { arrivedStart: '08:00', loadingMins: 90, drivingMins: 30, stopMins: 0, unloadingMins: 75, assemblyMins: 45, returnMins: 30 }
   } else if (preset === 'paris') {
-    customSchedule.value = {
-      arrived: '08:00',
-      loading: '08:15 - 10:00',
-      driving: '10:00 - 14:30',
-      unloading: '14:30 - 16:00',
-      assembly: '16:00 - 16:45',
-      completed: '16:45'
-    }
+    timelineBuilder.value = { arrivedStart: '08:00', loadingMins: 105, drivingMins: 270, stopMins: 30, unloadingMins: 90, assemblyMins: 45, returnMins: 270 }
   } else if (preset === 'amsterdam') {
-    customSchedule.value = {
-      arrived: '08:30',
-      loading: '08:45 - 10:30',
-      driving: '10:30 - 13:00',
-      unloading: '13:00 - 14:15',
-      assembly: '14:15 - 15:00',
-      completed: '15:00'
-    }
+    timelineBuilder.value = { arrivedStart: '08:30', loadingMins: 105, drivingMins: 150, stopMins: 15, unloadingMins: 75, assemblyMins: 45, returnMins: 150 }
   }
+  recomputeScheduleFromDropdowns()
 }
 
 const handleFieldChange = () => {

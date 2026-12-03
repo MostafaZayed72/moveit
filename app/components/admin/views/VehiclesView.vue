@@ -450,11 +450,15 @@ const isDrawerOpen = ref(false)
 const selectedPlates = ref([])
 
 const vehiclesList = [
-  { name: 'Ford Transit', vanLabel: 'Van 1', type: 'Van (L3H2)', plate: 'SHEK 23', volume: '12 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel', status: 'Available', nextService: '12 Dec 2025', nextServiceDays: 'in 45 days' },
-  { name: 'Mercedes Sprinter', vanLabel: 'Van 2', type: 'Van (L3H2)', plate: 'V-482-BK', volume: '17 m³', payload: '1,500 kg', seats: '3 seats', fuel: 'Diesel', status: 'In Use', nextService: '28 Nov 2025', nextServiceDays: 'in 31 days' },
-  { name: 'Renault Master', vanLabel: 'Van 3', type: 'Van (L2H2)', plate: 'G-271-PL', volume: '11 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel', status: 'Available', nextService: '15 Jan 2026', nextServiceDays: 'in 79 days' },
-  { name: 'Iveco Daily', vanLabel: 'Truck 1', type: 'Truck (20m³)', plate: 'V-993-DF', volume: '20 m³', payload: '3,500 kg', seats: '3 seats', fuel: 'Diesel', status: 'In Use', nextService: '5 Dec 2025', nextServiceDays: 'in 38 days' },
-  { name: 'Moving Trailer', vanLabel: 'Trailer 1', type: 'Trailer', plate: 'WT-552-L', volume: '8 m³', payload: '750 kg', seats: '', fuel: '-', status: 'Available', nextService: '20 Jan 2026', nextServiceDays: 'in 84 days' }
+  { name: 'VW Crafter CC Furniture Box / Lift (V)', vanLabel: 'Box Truck 1', type: '4.30×2.10×2.15m', plate: 'ADREM-V1', volume: '19.4 m³', payload: '540 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Citroën Jumper CC Furniture Box / Lift (V)', vanLabel: 'Box Truck 2', type: '4.30×2.10×2.15m', plate: 'ADREM-V2', volume: '19.4 m³', payload: '750 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Opel Movano L2H2', vanLabel: 'Van 1', type: '3.08×1.76×1.89m', plate: 'VP-941-Z', volume: '10.2 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Bestelbus.nl' },
+  { name: 'Citroën Jumper 30 L2H2 (U)', vanLabel: 'Van 2', type: '3.05×1.70×1.85m', plate: 'ADREM-U', volume: '9.6 m³', payload: '1,040 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Citroën Jumper 28 L1H1 (T)', vanLabel: 'Van 3', type: '2.30×1.70×1.60m', plate: 'ADREM-T', volume: '6.3 m³', payload: '975 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Citroën Jumpy M 135 (S)', vanLabel: 'Van 4', type: '2.30×1.60×1.40m', plate: 'ADREM-S', volume: '5.2 m³', payload: '1,000 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Mercedes Citan 108 CDi (R)', vanLabel: 'Compact 1', type: '1.45×1.40×1.20m', plate: 'YTX-64-R', volume: '2.4 m³', payload: '675 kg', seats: '2 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Citroën Berlingo Van (R)', vanLabel: 'Compact 2', type: '1.45×1.40×1.20m', plate: 'ADREM-R', volume: '2.4 m³', payload: '675 kg', seats: '2 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
+  { name: 'Ford Transit', vanLabel: 'Own Van', type: 'Van (L3H2)', plate: 'SMEK 25', volume: '15 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel', status: 'Available', nextService: 'In-House', nextServiceDays: 'MoveIt Fleet' }
 ]
 
 const selectedVehicle = ref(vehiclesList[0])
