@@ -274,10 +274,23 @@
           <div>
             <label class="block font-bold text-slate-700 mb-1">Select Target Order / Client</label>
             <select v-model="selectedOrderRef" @change="handleOrderSelection" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900">
+              <option v-if="availableOrders.length === 0" value="__manual__">Manual Test Client (No live orders loaded)</option>
               <option v-for="o in availableOrders" :key="o.ref" :value="o.ref">
                 {{ o.ref }} — {{ o.customer }} ({{ o.route }}) • €{{ o.estValue }}
               </option>
+              <option v-if="availableOrders.length > 0" value="__manual__">+ Custom / Manual Client...</option>
             </select>
+          </div>
+
+          <div v-if="selectedOrderRef === '__manual__' || availableOrders.length === 0" class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Client Name</label>
+              <input v-model="runForm.customerName" type="text" placeholder="e.g. Jan de Vries" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Route</label>
+              <input v-model="runForm.route" type="text" placeholder="Maastricht → Eindhoven" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900" />
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -407,7 +420,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
   orders: {
@@ -433,6 +446,115 @@ const selectedWorkflow = ref(null)
 const selectedOrderRef = ref('')
 const isExecuting = ref(false)
 const lastDispatchedResult = ref(null)
+
+const automationsList = ref([
+  {
+    active: true,
+    name: 'New Lead Instant Notification',
+    subtitle: 'Alert coordinator & send welcome message on submission',
+    trigger: 'When New Lead Submitted',
+    actionIcons: '✉️ 💬',
+    category: 'Leads',
+    catClass: 'bg-blue-50 text-blue-600',
+    lastRunDate: 'Today',
+    lastRunTime: '09:15',
+    runs: 42,
+    rate: '98%',
+    type: 'quote_followup'
+  },
+  {
+    active: true,
+    name: 'Quotation 48h Follow-Up',
+    subtitle: 'Polite WhatsApp + Email reminder if quote is still pending',
+    trigger: '48h After Quote Sent',
+    actionIcons: '✉️ 💬',
+    category: 'Quotations',
+    catClass: 'bg-purple-50 text-purple-600',
+    lastRunDate: 'Yesterday',
+    lastRunTime: '14:30',
+    runs: 28,
+    rate: '94%',
+    type: 'quote_followup'
+  },
+  {
+    active: true,
+    name: '24h Pre-Move Reminder',
+    subtitle: 'Send arrival window, crew & parking reminder to customer',
+    trigger: '24h Before Moving Date',
+    actionIcons: '✉️ 💬',
+    category: 'Operations',
+    catClass: 'bg-amber-50 text-amber-700',
+    lastRunDate: 'Today',
+    lastRunTime: '08:00',
+    runs: 35,
+    rate: '100%',
+    type: 'job_reminder'
+  },
+  {
+    active: true,
+    name: 'Post-Move Google Review Request',
+    subtitle: 'Request 5-star Google review 24h after move completion',
+    trigger: 'When Job Completed',
+    actionIcons: '✉️ 💬',
+    category: 'Reviews',
+    catClass: 'bg-emerald-50 text-emerald-700',
+    lastRunDate: '2 days ago',
+    lastRunTime: '18:00',
+    runs: 19,
+    rate: '96%',
+    type: 'review_request'
+  },
+  {
+    active: false,
+    name: 'Unpaid Invoice Reminder (7d)',
+    subtitle: 'Automated friendly payment reminder for overdue invoices',
+    trigger: '7 Days Past Due',
+    actionIcons: '✉️',
+    category: 'Finance',
+    catClass: 'bg-rose-50 text-rose-600',
+    lastRunDate: 'Last week',
+    lastRunTime: '10:00',
+    runs: 7,
+    rate: '91%',
+    type: 'quote_followup'
+  }
+])
+
+const activeAutomationsCount = computed(() => automationsList.value.filter(a => a.active).length)
+const totalRunsCount = computed(() => automationsList.value.reduce((s, a) => s + Number(a.runs || 0), 0))
+
+const filterTabs = computed(() => [
+  { id: 'all', label: `All (${automationsList.value.length})` },
+  { id: 'active', label: `Active (${activeAutomationsCount.value})` },
+  { id: 'inactive', label: `Inactive (${automationsList.value.length - activeAutomationsCount.value})` }
+])
+
+const filteredAutomations = computed(() => {
+  return automationsList.value.filter(a => {
+    if (activeTabId.value === 'active' && !a.active) return false
+    if (activeTabId.value === 'inactive' && a.active) return false
+    if (categoryFilter.value !== 'all' && a.category !== categoryFilter.value) return false
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.toLowerCase().trim()
+      return a.name.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q) || a.trigger.toLowerCase().includes(q)
+    }
+    return true
+  })
+})
+
+const templates = [
+  { title: 'Quotation Follow-up', desc: 'Email + WhatsApp nudge after 48h', icon: '📄', iconBg: 'bg-purple-50 text-purple-600', type: 'quote_followup' },
+  { title: 'Moving Day Reminder', desc: 'Crew & parking info 24h before', icon: '🚚', iconBg: 'bg-amber-50 text-amber-600', type: 'job_reminder' },
+  { title: 'Google Review Request', desc: 'Thank-you & review link post-move', icon: '⭐', iconBg: 'bg-emerald-50 text-emerald-600', type: 'review_request' }
+]
+
+const newWorkflowForm = ref({
+  name: '',
+  trigger: 'When New Lead Submitted',
+  category: 'Leads',
+  delay: 'Immediate',
+  channels: '✉️ Email + 💬 WhatsApp'
+})
 
 const availableOrders = computed(() => {
   return props.orders || []
@@ -510,12 +632,29 @@ const openRunModal = (auto) => {
       ref: defaultOrder.ref,
       quoteAmount: defaultOrder.estValue || 1450
     }
+  } else {
+    selectedOrderRef.value = '__manual__'
+    runForm.value = {
+      type: auto?.type || 'quote_followup',
+      customerName: 'Test Client',
+      email: 'client@example.nl',
+      phone: '+31 6 0000 0000',
+      route: 'Maastricht → Destination',
+      ref: 'TEST-001',
+      quoteAmount: 450
+    }
   }
   lastDispatchedResult.value = null
   showRunModal.value = true
 }
 
 const handleOrderSelection = () => {
+  if (selectedOrderRef.value === '__manual__') {
+    runForm.value.customerName = runForm.value.customerName || 'Test Client'
+    runForm.value.route = runForm.value.route || 'Maastricht → Destination'
+    runForm.value.ref = 'TEST-001'
+    return
+  }
   const ord = availableOrders.value.find(o => o.ref === selectedOrderRef.value)
   if (ord) {
     runForm.value.customerName = ord.customer

@@ -688,9 +688,17 @@ const toggleSort = (key) => {
 }
 const sortIcon = (key) => (sortKey.value !== key ? '↕' : (sortDir.value === 'asc' ? '↑' : '↓'))
 const getLeadDateTs = (lead) => {
-  const raw = lead.movingDate && lead.movingDate !== 'TBD' ? lead.movingDate : (lead.raw?.created_at || '')
-  const ts = new Date(raw).getTime()
-  return isNaN(ts) ? 0 : ts
+  const rawMoving = String(lead.movingDate || '').trim()
+  const fallbackYear = lead.raw?.created_at ? new Date(lead.raw.created_at).getFullYear() : new Date().getFullYear()
+  if (rawMoving && rawMoving.toLowerCase() !== 'tbd' && rawMoving.toLowerCase() !== 'flexible') {
+    const isoMatch = rawMoving.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (isoMatch) return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])).getTime()
+    const hasYear = /\b\d{4}\b/.test(rawMoving)
+    const parsed = new Date(hasYear ? rawMoving : `${rawMoving} ${fallbackYear}`)
+    if (!isNaN(parsed.getTime())) return parsed.getTime()
+  }
+  const cTs = lead.raw?.created_at ? new Date(lead.raw.created_at).getTime() : 0
+  return isNaN(cTs) ? 0 : cTs
 }
 
 // Filtered & Sorted Leads

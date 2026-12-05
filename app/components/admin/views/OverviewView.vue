@@ -11,16 +11,53 @@
         </p>
       </div>
 
-      <!-- Date Range Selector Pill -->
-      <button class="flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200/90 transition-colors shadow-xs cursor-pointer">
-        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-        </svg>
-        <span>{{ currentDateRangeText }}</span>
-        <svg class="w-3 h-3 text-slate-400 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-        </svg>
-      </button>
+      <!-- Date Range Selector Pill with Interactive Dropdown -->
+      <div class="relative">
+        <button 
+          @click="showDateMenu = !showDateMenu"
+          class="flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200/90 transition-colors shadow-xs cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span>{{ currentDateRangeText }}</span>
+          <svg class="w-3 h-3 text-slate-400 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <div 
+          v-if="showDateMenu"
+          class="absolute right-0 mt-1.5 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl z-40 p-2 space-y-1 text-xs"
+        >
+          <button
+            v-for="opt in dateRangeOptions"
+            :key="opt.id"
+            @click="selectDateRange(opt.id)"
+            :class="[
+              'w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between transition-colors cursor-pointer',
+              selectedDateRange === opt.id ? 'bg-red-50 text-[#DC2626] font-bold' : 'text-slate-700 hover:bg-slate-50'
+            ]"
+          >
+            <span>{{ opt.label }}</span>
+            <span v-if="selectedDateRange === opt.id" class="text-[10px] font-black">✓</span>
+          </button>
+
+          <div v-if="selectedDateRange === 'custom'" class="pt-2 mt-1 border-t border-slate-100 space-y-2 px-1 pb-1">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">From</label>
+              <input v-model="customDateFrom" type="date" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">To</label>
+              <input v-model="customDateTo" type="date" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+            </div>
+            <button @click="showDateMenu = false" class="w-full py-1.5 bg-slate-900 text-white rounded-lg font-bold text-[11px] cursor-pointer">
+              Apply Range
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 1. Top 6 KPI Cards Grid (Compact Proportions & Power BI-Style Drill-down) -->
@@ -40,7 +77,7 @@
           </span>
         </div>
         <div class="mt-2.5">
-          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">€{{ Math.round(totalRevenue).toLocaleString() }}</div>
+          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">€{{ Math.round(displayTotalRevenue).toLocaleString() }}</div>
           <div class="mt-1.5 flex items-center justify-between text-[11px]">
             <div class="flex items-center gap-1">
               <span class="font-bold text-emerald-600">↗ +18%</span>
@@ -66,7 +103,7 @@
           </span>
         </div>
         <div class="mt-2.5">
-          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">€{{ Math.round(jobContribution).toLocaleString() }}</div>
+          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">€{{ Math.round(displayJobContribution).toLocaleString() }}</div>
           <div class="mt-1.5 flex items-center justify-between text-[11px]">
             <div class="flex items-center gap-1">
               <span class="font-bold text-emerald-600">↗ +22%</span>
@@ -92,9 +129,9 @@
           </span>
         </div>
         <div class="mt-2.5">
-          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ activeLeadsCount }}</div>
+          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ displayActiveLeadsCount }}</div>
           <div class="mt-1.5 flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-slate-600">{{ activeLeadsCount }} in pipeline</span>
+            <span class="font-semibold text-slate-600">{{ displayActiveLeadsCount }} in pipeline</span>
             <span class="text-[10px] font-bold text-rose-600 opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
           </div>
         </div>
@@ -115,9 +152,9 @@
           </span>
         </div>
         <div class="mt-2.5">
-          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ pendingQuotesCount }}</div>
+          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ displayPendingQuotesCount }}</div>
           <div class="mt-1.5 flex items-center justify-between text-[11px]">
-            <span class="font-bold text-amber-600">▲ {{ pendingQuotesCount }} action req.</span>
+            <span class="font-bold text-amber-600">▲ {{ displayPendingQuotesCount }} action req.</span>
             <span class="text-[10px] font-bold text-amber-600 opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
           </div>
         </div>
@@ -139,9 +176,9 @@
           </span>
         </div>
         <div class="mt-2.5">
-          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ confirmedJobsCount }}</div>
+          <div class="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-sans tracking-tight leading-none">{{ displayConfirmedJobsCount }}</div>
           <div class="mt-1.5 flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-slate-600">▲ {{ confirmedJobsCount }} active moves</span>
+            <span class="font-semibold text-slate-600">▲ {{ displayConfirmedJobsCount }} active moves</span>
             <span class="text-[10px] font-bold text-sky-600 opacity-0 group-hover:opacity-100 transition-opacity">View →</span>
           </div>
         </div>
@@ -850,13 +887,118 @@ const greetingText = computed(() => {
   return 'Good evening'
 })
 
-// Current Date Range selector text
+// Date Range Filter State & Helpers
+const showDateMenu = ref(false)
+const selectedDateRange = ref('all')
+const customDateFrom = ref('')
+const customDateTo = ref('')
+
+const dateRangeOptions = [
+  { id: 'all', label: 'All Time' },
+  { id: 'this_month', label: 'This Month' },
+  { id: 'last_30', label: 'Last 30 Days' },
+  { id: 'this_quarter', label: 'This Quarter' },
+  { id: 'this_year', label: 'This Year' },
+  { id: 'custom', label: 'Custom Range...' }
+]
+
+const selectDateRange = (id) => {
+  selectedDateRange.value = id
+  if (id !== 'custom') {
+    showDateMenu.value = false
+  }
+}
+
 const currentDateRangeText = computed(() => {
   const now = new Date()
   const year = now.getFullYear()
   const monthName = now.toLocaleString('en-US', { month: 'short' })
-  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate()
-  return `1 ${monthName} ${year} - ${lastDay} ${monthName} ${year}`
+  if (selectedDateRange.value === 'all') return 'All Time'
+  if (selectedDateRange.value === 'this_month') {
+    const lastDay = new Date(year, now.getMonth() + 1, 0).getDate()
+    return `1 ${monthName} ${year} - ${lastDay} ${monthName} ${year}`
+  }
+  if (selectedDateRange.value === 'last_30') return 'Last 30 Days'
+  if (selectedDateRange.value === 'this_quarter') return `Q${Math.floor(now.getMonth() / 3) + 1} ${year}`
+  if (selectedDateRange.value === 'this_year') return `1 Jan ${year} - 31 Dec ${year}`
+  if (selectedDateRange.value === 'custom') {
+    if (customDateFrom.value && customDateTo.value) return `${customDateFrom.value} → ${customDateTo.value}`
+    return 'Custom Range'
+  }
+  return 'All Time'
+})
+
+const parseRecordTimestamp = (rec) => {
+  const rawMoving = String(rec?.movingDate || '').trim()
+  const fallbackYear = rec?.raw?.created_at ? new Date(rec.raw.created_at).getFullYear() : new Date().getFullYear()
+  if (rawMoving && rawMoving.toLowerCase() !== 'tbd' && rawMoving.toLowerCase() !== 'flexible') {
+    const isoMatch = rawMoving.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (isoMatch) return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3])).getTime()
+    const hasYear = /\b\d{4}\b/.test(rawMoving)
+    const parsed = new Date(hasYear ? rawMoving : `${rawMoving} ${fallbackYear}`)
+    if (!Number.isNaN(parsed.getTime())) return parsed.getTime()
+  }
+  if (rec?.raw?.created_at) {
+    const c = new Date(rec.raw.created_at).getTime()
+    if (!Number.isNaN(c)) return c
+  }
+  return 0
+}
+
+const displayOrders = computed(() => {
+  const all = props.orders || []
+  if (selectedDateRange.value === 'all') return all
+  const now = new Date()
+  let startTs = 0
+  let endTs = Number.MAX_SAFE_INTEGER
+
+  if (selectedDateRange.value === 'this_month') {
+    startTs = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+    endTs = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999).getTime()
+  } else if (selectedDateRange.value === 'last_30') {
+    endTs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime()
+    startTs = endTs - 30 * 24 * 60 * 60 * 1000
+  } else if (selectedDateRange.value === 'this_quarter') {
+    const qStartMonth = Math.floor(now.getMonth() / 3) * 3
+    startTs = new Date(now.getFullYear(), qStartMonth, 1).getTime()
+    endTs = new Date(now.getFullYear(), qStartMonth + 3, 0, 23, 59, 59, 999).getTime()
+  } else if (selectedDateRange.value === 'this_year') {
+    startTs = new Date(now.getFullYear(), 0, 1).getTime()
+    endTs = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999).getTime()
+  } else if (selectedDateRange.value === 'custom') {
+    if (customDateFrom.value) startTs = new Date(customDateFrom.value + 'T00:00:00').getTime()
+    if (customDateTo.value) endTs = new Date(customDateTo.value + 'T23:59:59').getTime()
+  }
+
+  return all.filter(o => {
+    const ts = parseRecordTimestamp(o)
+    return ts >= startTs && ts <= endTs
+  })
+})
+
+const displayTotalRevenue = computed(() => {
+  if (selectedDateRange.value === 'all') return props.totalRevenue || 0
+  return displayOrders.value.reduce((s, o) => s + Number(o.estValue || o.actual_revenue || 0), 0)
+})
+
+const displayJobContribution = computed(() => {
+  if (selectedDateRange.value === 'all') return props.jobContribution || 0
+  return displayOrders.value.reduce((s, o) => s + Number(o.contribution || 0), 0)
+})
+
+const displayActiveLeadsCount = computed(() => {
+  if (selectedDateRange.value === 'all') return props.activeLeadsCount || 0
+  return displayOrders.value.filter(o => o.operationalStatus !== 'Completed' && o.operationalStatus !== 'Confirmed' && o.operationalStatus !== 'In Progress' && o.operationalStatus !== 'Cancelled').length
+})
+
+const displayPendingQuotesCount = computed(() => {
+  if (selectedDateRange.value === 'all') return props.pendingQuotesCount || 0
+  return displayOrders.value.filter(o => o.salesStatus?.includes('Quote') || o.operationalStatus === 'Pending' || o.salesStatus === 'New Lead').length
+})
+
+const displayConfirmedJobsCount = computed(() => {
+  if (selectedDateRange.value === 'all') return props.confirmedJobsCount || 0
+  return displayOrders.value.filter(o => o.operationalStatus === 'Confirmed' || o.operationalStatus === 'In Progress').length
 })
 
 // Number of completed moves for review section
@@ -1057,9 +1199,9 @@ const activeHoveredCategory = computed(() => {
 
 // Interactive Drill-down Handlers (Power BI-Style)
 const openKpiBreakdown = (type) => {
-  const all = props.orders || []
+  const all = displayOrders.value || []
   if (type === 'revenue') {
-    const revSum = Math.round(props.totalRevenue || 0)
+    const revSum = Math.round(displayTotalRevenue.value || 0)
     const avg = all.length > 0 ? Math.round(revSum / all.length) : 0
     const completedRev = Math.round(all.filter(o => o.operationalStatus === 'Completed').reduce((s, o) => s + (o.estValue || 0), 0))
     const activeRev = Math.round(all.filter(o => o.operationalStatus !== 'Completed' && o.operationalStatus !== 'Cancelled').reduce((s, o) => s + (o.estValue || 0), 0))
@@ -1081,8 +1223,8 @@ const openKpiBreakdown = (type) => {
       targetLabel: 'Open Full Financials'
     }
   } else if (type === 'contribution') {
-    const revSum = Math.round(props.totalRevenue || 0)
-    const contribSum = Math.round(props.jobContribution || 0)
+    const revSum = Math.round(displayTotalRevenue.value || 0)
+    const contribSum = Math.round(displayJobContribution.value || 0)
     const laborTotal = Math.round(all.reduce((s, o) => s + (o.jobCosts?.labor || 0), 0))
     const fuelTotal = Math.round(all.reduce((s, o) => s + (o.jobCosts?.fuel || 0), 0))
     const tollsTotal = Math.round(all.reduce((s, o) => s + (o.jobCosts?.tolls || 0), 0))
@@ -1407,12 +1549,6 @@ const drilldownSortIndicator = (key) => {
   return drilldownSortDir.value === 'asc' ? '↑' : '↓'
 }
 
-const parseRecordTimestamp = (rec) => {
-  const rawDate = rec.movingDate && rec.movingDate !== 'TBD' ? rec.movingDate : (rec.raw?.created_at || '')
-  const ts = new Date(rawDate).getTime()
-  return isNaN(ts) ? 0 : ts
-}
-
 const sortedDrilldownRecords = computed(() => {
   const list = [...(drilldownModal.value?.records || [])]
   const key = drilldownSortKey.value
@@ -1430,7 +1566,9 @@ const sortedDrilldownRecords = computed(() => {
     }
     const valA = String(key === 'status' ? (a.operationalStatus || a.status || '') : (a[key] || '')).toLowerCase()
     const valB = String(key === 'status' ? (b.operationalStatus || b.status || '') : (b[key] || '')).toLowerCase()
-    return valA.localeCompare(valB) * dir
+    const cmp = valA.localeCompare(valB)
+    if (cmp !== 0) return cmp * dir
+    return Number(b.estValue || 0) - Number(a.estValue || 0)
   })
 })
 </script>

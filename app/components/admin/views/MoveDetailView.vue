@@ -1886,7 +1886,7 @@ const availableCoordinators = computed(() => {
   return Array.from(new Set(names))
 })
 
-const availableVehicles = [
+const defaultAvailableVehicles = [
   'VW Crafter CC Furniture Box / Lift — 19.4 m³ (4.30×2.10×2.15m • 540kg)',
   'Citroën Jumper CC Furniture Box / Lift — 19.4 m³ (4.30×2.10×2.15m • 750kg)',
   'Opel Movano L2H2 — 10.2 m³ (3.08×1.76×1.89m)',
@@ -1898,6 +1898,16 @@ const availableVehicles = [
   'Ford Transit — 15 m³ (SMEK 25)',
   'Moving Lift 27m (LIFT-01)'
 ]
+
+const availableVehicles = computed(() => {
+  const custom = companySettings.value?.vehicles
+  if (Array.isArray(custom) && custom.length > 0) {
+    const mapped = custom.map(v => `${v.name} — ${v.volume || ''} (${v.type || ''}${v.plate ? ' • ' + v.plate : ''})`.replace(/\(\s*•\s*/, '('))
+    if (!mapped.some(x => x.includes('LIFT-01'))) mapped.push('Moving Lift 27m (LIFT-01)')
+    return mapped
+  }
+  return defaultAvailableVehicles
+})
 
 const adremAvailabilityUrl = computed(() => {
   const dateStr = activeJob.value?.movingDate && /^\d{4}-\d{2}-\d{2}$/.test(activeJob.value.movingDate)

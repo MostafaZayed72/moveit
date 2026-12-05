@@ -11,7 +11,16 @@
           </p>
         </div>
         <div class="flex items-center gap-2">
-          <button class="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-2xs cursor-pointer">
+          <button 
+            @click="openAddVehicleModal"
+            class="flex items-center gap-1.5 px-3.5 py-2 bg-[#DC2626] hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-2xs cursor-pointer"
+          >
+            <span>+ Add Vehicle</span>
+          </button>
+          <button 
+            @click="exportVehiclesCsv"
+            class="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-2xs cursor-pointer"
+          >
             <span>📥</span>
             <span>Export</span>
           </button>
@@ -46,7 +55,7 @@
         >
           <div class="space-y-1">
             <p class="text-[11px] font-semibold text-slate-500">Total Vehicles</p>
-            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">5</p>
+            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">{{ vehiclesList.length }}</p>
           </div>
           <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">🚚</span>
         </div>
@@ -221,17 +230,20 @@
                   <div class="font-bold text-slate-800">{{ v.nextService }}</div>
                   <div class="text-[10px] text-slate-400">{{ v.nextServiceDays }}</div>
                 </td>
-                <td class="py-3.5 px-2 text-center text-slate-400">•••</td>
+                <td class="py-3.5 px-2 text-center" @click.stop>
+                  <div class="inline-flex items-center gap-1">
+                    <button @click="openEditVehicleModal(v)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer" title="Edit Vehicle">✎</button>
+                    <button @click="deleteVehicle(v)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer" title="Delete Vehicle">🗑</button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <div>Showing <span class="font-bold text-slate-800">1–5</span> of <span class="font-bold text-slate-800">5</span></div>
-          <div class="flex items-center gap-1">
-            <button class="w-7 h-7 rounded-lg bg-[#DC2626] text-white font-bold">1</button>
-          </div>
+          <div>Showing <span class="font-bold text-slate-800">{{ filteredVehicles.length }}</span> of <span class="font-bold text-slate-800">{{ vehiclesList.length }}</span> vehicles</div>
+          <div class="text-[11px] text-emerald-600 font-semibold" v-if="saveNotice">{{ saveNotice }}</div>
         </div>
       </div>
 
@@ -398,7 +410,7 @@
       <div class="space-y-2 text-xs border-b border-slate-100 pb-4">
         <div class="flex items-center justify-between mb-1">
           <h4 class="font-black text-slate-900">Vehicle Information</h4>
-          <button class="px-2.5 py-1 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600">✎ Edit</button>
+          <button @click="openEditVehicleModal(selectedVehicle)" class="px-2.5 py-1 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">✎ Edit</button>
         </div>
         <div class="grid grid-cols-12"><span class="col-span-5 text-slate-400">Make & Model</span><span class="col-span-7 font-bold text-slate-900">{{ selectedVehicle.name }} L3H2</span></div>
         <div class="grid grid-cols-12"><span class="col-span-5 text-slate-400">License Plate</span><span class="col-span-7 font-black text-slate-900">{{ selectedVehicle.plate }}</span></div>
@@ -426,10 +438,10 @@
       <!-- Bottom Action Buttons -->
       <div class="flex items-center gap-2 pt-2">
         <button 
-          @click="selectedVehicle.status = selectedVehicle.status === 'Available' ? 'In Use' : 'Available'"
+          @click="toggleVehicleStatus(selectedVehicle)"
           class="flex-1 py-2.5 px-3 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-md shadow-red-600/20 cursor-pointer"
         >
-          ▶ Mark as In Use
+          {{ selectedVehicle.status === 'Available' ? '▶ Mark as In Use' : '✓ Mark Available' }}
         </button>
         <button class="flex-1 py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl cursor-pointer">
           🔧 Schedule Maintenance
@@ -437,19 +449,97 @@
         <button class="py-2.5 px-2.5 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-xl">•••</button>
       </div>
     </div>
+
+    <!-- Add / Edit Vehicle Modal -->
+    <div v-if="showVehicleModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-black text-slate-900">{{ isEditingVehicle ? 'Edit Vehicle' : 'Add New Vehicle' }}</h3>
+          <button @click="showVehicleModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">✕</button>
+        </div>
+        <div class="p-6 space-y-3 text-xs">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2">
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Vehicle Name / Model *</label>
+              <input v-model="vehicleForm.name" type="text" placeholder="e.g. VW Crafter CC" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Label</label>
+              <input v-model="vehicleForm.vanLabel" type="text" placeholder="Van 1" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">License Plate *</label>
+              <input v-model="vehicleForm.plate" type="text" placeholder="VP-941-Z" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dimensions / Type</label>
+              <input v-model="vehicleForm.type" type="text" placeholder="4.30×2.10×2.15m" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Volume</label>
+              <input v-model="vehicleForm.volume" type="text" placeholder="19.4 m³" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payload</label>
+              <input v-model="vehicleForm.payload" type="text" placeholder="1,000 kg" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Seats</label>
+              <input v-model="vehicleForm.seats" type="text" placeholder="3 seats" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fuel</label>
+              <input v-model="vehicleForm.fuel" type="text" placeholder="Diesel (B7)" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Status</label>
+              <select v-model="vehicleForm.status" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold">
+                <option value="Available">Available</option>
+                <option value="In Use">In Use</option>
+                <option value="Maintenance">Maintenance</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Partner / Fleet</label>
+              <input v-model="vehicleForm.nextServiceDays" type="text" placeholder="Adrem Limburg" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button @click="showVehicleModal = false" class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">Cancel</button>
+          <button @click="saveVehicle" :disabled="isSaving" class="px-5 py-2 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer disabled:opacity-50">
+            {{ isSaving ? 'Saving...' : (isEditingVehicle ? 'Save Changes' : 'Add Vehicle') }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useAdminData } from '~/composables/useAdminData'
+
+const { companySettings, fetchCompanySettings } = useAdminData()
 
 const searchQuery = ref('')
 const statusFilter = ref('all')
 const activeDrawerTab = ref('Overview')
 const isDrawerOpen = ref(false)
 const selectedPlates = ref([])
+const showVehicleModal = ref(false)
+const isEditingVehicle = ref(false)
+const editingOriginalPlate = ref('')
+const isSaving = ref(false)
+const saveNotice = ref('')
 
-const vehiclesList = [
+const defaultVehiclesList = [
   { name: 'VW Crafter CC Furniture Box / Lift (V)', vanLabel: 'Box Truck 1', type: '4.30×2.10×2.15m', plate: 'ADREM-V1', volume: '19.4 m³', payload: '540 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
   { name: 'Citroën Jumper CC Furniture Box / Lift (V)', vanLabel: 'Box Truck 2', type: '4.30×2.10×2.15m', plate: 'ADREM-V2', volume: '19.4 m³', payload: '750 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Adrem Limburg' },
   { name: 'Opel Movano L2H2', vanLabel: 'Van 1', type: '3.08×1.76×1.89m', plate: 'VP-941-Z', volume: '10.2 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel (B7)', status: 'Available', nextService: 'Partner Fleet', nextServiceDays: 'Bestelbus.nl' },
@@ -461,10 +551,133 @@ const vehiclesList = [
   { name: 'Ford Transit', vanLabel: 'Own Van', type: 'Van (L3H2)', plate: 'SMEK 25', volume: '15 m³', payload: '1,200 kg', seats: '3 seats', fuel: 'Diesel', status: 'Available', nextService: 'In-House', nextServiceDays: 'MoveIt Fleet' }
 ]
 
-const selectedVehicle = ref(vehiclesList[0])
+const vehiclesList = ref([...defaultVehiclesList])
+const selectedVehicle = ref(vehiclesList.value[0])
+
+onMounted(async () => {
+  await fetchCompanySettings()
+  if (Array.isArray(companySettings.value?.vehicles) && companySettings.value.vehicles.length > 0) {
+    vehiclesList.value = companySettings.value.vehicles
+    selectedVehicle.value = vehiclesList.value[0]
+  }
+})
+
+watch(() => companySettings.value?.vehicles, (list) => {
+  if (Array.isArray(list) && list.length > 0) {
+    vehiclesList.value = list
+    if (!selectedVehicle.value || !list.some(v => v.plate === selectedVehicle.value.plate)) {
+      selectedVehicle.value = list[0]
+    }
+  }
+}, { deep: true })
+
+const persistVehicles = async () => {
+  isSaving.value = true
+  try {
+    const nextSettings = {
+      ...(companySettings.value || {}),
+      vehicles: vehiclesList.value
+    }
+    companySettings.value = nextSettings
+    await $fetch('/api/admin/settings', {
+      method: 'POST',
+      body: { settings: nextSettings }
+    })
+    saveNotice.value = '✓ Saved to database'
+    setTimeout(() => { saveNotice.value = '' }, 2500)
+  } catch (err) {
+    console.error('Failed to save vehicles:', err)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const vehicleForm = ref({
+  name: '',
+  vanLabel: 'Van',
+  type: '',
+  plate: '',
+  volume: '',
+  payload: '',
+  seats: '3 seats',
+  fuel: 'Diesel (B7)',
+  status: 'Available',
+  nextService: 'In-House',
+  nextServiceDays: 'MoveIt Fleet'
+})
+
+const openAddVehicleModal = () => {
+  isEditingVehicle.value = false
+  editingOriginalPlate.value = ''
+  vehicleForm.value = {
+    name: '',
+    vanLabel: `Van ${vehiclesList.value.length + 1}`,
+    type: '3.08×1.76×1.89m',
+    plate: '',
+    volume: '10 m³',
+    payload: '1,000 kg',
+    seats: '3 seats',
+    fuel: 'Diesel (B7)',
+    status: 'Available',
+    nextService: 'In-House',
+    nextServiceDays: 'MoveIt Fleet'
+  }
+  showVehicleModal.value = true
+}
+
+const openEditVehicleModal = (v) => {
+  isEditingVehicle.value = true
+  editingOriginalPlate.value = v.plate
+  vehicleForm.value = { ...v }
+  showVehicleModal.value = true
+}
+
+const saveVehicle = async () => {
+  if (!vehicleForm.value.name.trim() || !vehicleForm.value.plate.trim()) return
+  const built = { ...vehicleForm.value }
+  if (isEditingVehicle.value) {
+    const idx = vehiclesList.value.findIndex(v => v.plate === editingOriginalPlate.value)
+    if (idx !== -1) {
+      vehiclesList.value.splice(idx, 1, built)
+    } else {
+      vehiclesList.value.unshift(built)
+    }
+  } else {
+    vehiclesList.value.unshift(built)
+  }
+  selectedVehicle.value = built
+  showVehicleModal.value = false
+  await persistVehicles()
+}
+
+const deleteVehicle = async (v) => {
+  vehiclesList.value = vehiclesList.value.filter(item => item.plate !== v.plate)
+  if (selectedVehicle.value?.plate === v.plate) {
+    selectedVehicle.value = vehiclesList.value[0] || null
+  }
+  await persistVehicles()
+}
+
+const toggleVehicleStatus = async (v) => {
+  v.status = v.status === 'Available' ? 'In Use' : 'Available'
+  await persistVehicles()
+}
+
+const exportVehiclesCsv = () => {
+  const headers = ['Name', 'Label', 'Plate', 'Type', 'Volume', 'Payload', 'Fuel', 'Status', 'Fleet']
+  const rows = vehiclesList.value.map(v => [v.name, v.vanLabel, v.plate, v.type, v.volume, v.payload, v.fuel, v.status, v.nextServiceDays])
+  const csv = [headers, ...rows].map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'moveit-vehicles.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 const filteredVehicles = computed(() => {
-  return vehiclesList.filter(v => {
+  return vehiclesList.value.filter(v => {
     if (statusFilter.value !== 'all' && v.status !== statusFilter.value) return false
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase()

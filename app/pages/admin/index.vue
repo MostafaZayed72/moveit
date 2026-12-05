@@ -113,6 +113,7 @@
             :total-expenses="totalExpenses"
             :net-profit="netProfit"
             :profit-margin="profitMargin"
+            @select-job="openMoveDetail"
           />
 
           <!-- Screen 10: Reports, Analytics & KPIs (10 Reports, Analytics & KPIs.png) -->

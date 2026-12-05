@@ -687,6 +687,22 @@ const vanFilter = ref('all')
 const isDrawerOpen = ref(false)
 const activeResourceTab = ref('teams')
 const currentMonthDate = ref(new Date())
+const currentWeekAnchor = ref(new Date())
+const formatLocalIsoDate = (d) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+const normalizeOrderIsoDate = (o) => {
+  const raw = String(o?.movingDate || o?.raw?.form_data?.date || '').trim()
+  if (!raw || raw.toLowerCase() === 'tbd' || raw.toLowerCase() === 'flexible') return ''
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+  const parsed = new Date(raw)
+  if (!Number.isNaN(parsed.getTime())) return formatLocalIsoDate(parsed)
+  return ''
+}
 const currentMonthLabel = computed(() => currentMonthDate.value.toLocaleString('en-US', { month: 'long', year: 'numeric' }))
 const currentMonthShort = computed(() => currentMonthDate.value.toLocaleString('en-US', { month: 'short' }))
 const currentMonthInput = computed({
@@ -699,7 +715,9 @@ const currentMonthInput = computed({
     if (!val) return
     const [y, m] = val.split('-').map(Number)
     if (y && m) {
-      currentMonthDate.value = new Date(y, m - 1, 1)
+      const nextDate = new Date(y, m - 1, 1)
+      currentMonthDate.value = nextDate
+      currentWeekAnchor.value = nextDate
     }
   }
 })
@@ -747,12 +765,12 @@ const scheduleForm = ref({
 
 const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-// Dynamically generate the week schedule based on real orders
+// Dynamically generate the week schedule based on real orders (strict YYYY-MM-DD matching)
 const weekDays = computed(() => {
-  const now = new Date()
-  const monday = new Date(now)
-  const dayOfWeek = (now.getDay() + 6) % 7 // Monday = 0
-  monday.setDate(now.getDate() - dayOfWeek)
+  const anchor = new Date(currentWeekAnchor.value)
+  const monday = new Date(anchor)
+  const dayOfWeek = (anchor.getDay() + 6) % 7 // Monday = 0
+  monday.setDate(anchor.getDate() - dayOfWeek)
 
   const days = []
   for (let i = 0; i < 7; i++) {
@@ -761,15 +779,12 @@ const weekDays = computed(() => {
     const dayNum = d.getDate()
     const monthShort = d.toLocaleString('en-US', { month: 'short' })
     const dateStr = `${dayNum} ${monthShort}`
-    const isoDate = d.toISOString().split('T')[0]
+    const isoDate = formatLocalIsoDate(d)
 
-    // Find real orders scheduled for this date or week
     const matchingJobs = (props.orders || [])
       .filter(o => {
         if (o.operationalStatus === 'Cancelled') return false
-        const oDate = o.movingDate || o.raw?.form_data?.date
-        if (!oDate) return false
-        return oDate.includes(isoDate) || oDate.includes(`${dayNum}`)
+        return normalizeOrderIsoDate(o) === isoDate
       })
       .map((o, idx) => ({
         id: o.id,
@@ -790,27 +805,8 @@ const weekDays = computed(() => {
       name: dayNames[i],
       date: dateStr,
       dayNum,
+      isoDate,
       jobs: matchingJobs
-    })
-  }
-
-  // If week has few matching jobs, spread confirmed/upcoming jobs into active days
-  const confirmedOrders = (props.orders || []).filter(o => o.operationalStatus === 'Confirmed' || o.operationalStatus === 'In Progress')
-  if (confirmedOrders.length > 0 && days.every(d => d.jobs.length === 0)) {
-    confirmedOrders.slice(0, 7).forEach((o, idx) => {
-      const targetDay = days[idx % 7]
-      targetDay.jobs.push({
-        id: o.id,
-        ref: o.ref,
-        customer: o.customer,
-        route: o.route,
-        time: o.time || '09:00 – 13:00',
-        van: o.vehicle || 'Van 1',
-        team: o.team ? `Team ${o.team}` : 'Team 1',
-        status: o.operationalStatus || 'Confirmed',
-        cardClass: 'bg-emerald-50/90 border-l-emerald-500',
-        raw: o
-      })
     })
   }
 
@@ -947,17 +943,11 @@ const getJobsForMonthDay = (dayNum) => {
   const y = currentMonthDate.value.getFullYear()
   const m = currentMonthDate.value.getMonth() + 1
   const isoTarget = `${y}-${String(m).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
-  const monthShortLower = currentMonthShort.value.toLowerCase()
 
-  const realMatches = (props.orders || [])
+  return (props.orders || [])
     .filter(o => {
       if (o.operationalStatus === 'Cancelled') return false
-      const oDate = String(o.movingDate || o.raw?.form_data?.date || '')
-      if (!oDate) return false
-      if (oDate.includes(isoTarget)) return true
-      // Also match short date format like "14 Nov" if year matches or unspecified
-      const shortMatch = String(o.shortDate || '').toLowerCase()
-      return shortMatch === `${dayNum} ${monthShortLower}`
+      return normalizeOrderIsoDate(o) === isoTarget
     })
     .map((o, idx) => ({
       id: o.id,
@@ -973,15 +963,6 @@ const getJobsForMonthDay = (dayNum) => {
         : (o.operationalStatus === 'Completed' ? 'bg-emerald-50/90 border-l-emerald-500' : 'bg-amber-50/90 border-l-amber-500'),
       raw: o
     }))
-
-  if (realMatches.length > 0) return realMatches
-
-  const now = new Date()
-  if (y === now.getFullYear() && m === now.getMonth() + 1) {
-    const found = weekDays.value.find(d => d.dayNum === dayNum)
-    return found ? found.jobs.filter(j => j.ref !== 'Unavailable') : []
-  }
-  return []
 }
 
 const selectDayView = (day) => {
@@ -1003,6 +984,7 @@ const selectMiniCalendarDay = (dayNum) => {
 const resetToToday = () => {
   const now = new Date()
   currentMonthDate.value = now
+  currentWeekAnchor.value = now
   activeMiniDay.value = now.getDate()
   selectedDayDate.value = `${now.getDate()} ${now.toLocaleString('en-US', { month: 'short' })}`
 }
@@ -1011,15 +993,24 @@ const prevMonth = () => {
   const d = new Date(currentMonthDate.value)
   d.setMonth(d.getMonth() - 1)
   currentMonthDate.value = d
+  currentWeekAnchor.value = new Date(d.getFullYear(), d.getMonth(), 1)
 }
 
 const nextMonth = () => {
   const d = new Date(currentMonthDate.value)
   d.setMonth(d.getMonth() + 1)
   currentMonthDate.value = d
+  currentWeekAnchor.value = new Date(d.getFullYear(), d.getMonth(), 1)
 }
 
 const prevPeriod = () => {
+  if (viewMode.value === 'Week') {
+    const d = new Date(currentWeekAnchor.value)
+    d.setDate(d.getDate() - 7)
+    currentWeekAnchor.value = d
+    currentMonthDate.value = new Date(d.getFullYear(), d.getMonth(), 1)
+    return
+  }
   if (viewMode.value === 'Day') {
     const idx = weekDays.value.findIndex(d => d.date === selectedDayDate.value)
     if (idx > 0) {
@@ -1031,6 +1022,13 @@ const prevPeriod = () => {
 }
 
 const nextPeriod = () => {
+  if (viewMode.value === 'Week') {
+    const d = new Date(currentWeekAnchor.value)
+    d.setDate(d.getDate() + 7)
+    currentWeekAnchor.value = d
+    currentMonthDate.value = new Date(d.getFullYear(), d.getMonth(), 1)
+    return
+  }
   if (viewMode.value === 'Day') {
     const idx = weekDays.value.findIndex(d => d.date === selectedDayDate.value)
     if (idx >= 0 && idx < weekDays.value.length - 1) {

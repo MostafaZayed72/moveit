@@ -279,7 +279,7 @@
       </div>
 
       <!-- Filter Bar -->
-      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-2.5">
+      <div ref="txSectionRef" class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-2.5">
         <div class="relative flex-1 min-w-[200px]">
           <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -414,7 +414,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-black text-slate-900">Outstanding Invoices</h3>
-          <button @click="activeTxTab = 'Invoices'" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">View all →</button>
+          <button @click="viewAllInTransactions('Invoices')" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">View all →</button>
         </div>
         <table class="w-full text-left text-[11px]">
           <thead class="text-[9px] font-bold text-slate-400 uppercase border-b border-slate-100">
@@ -464,8 +464,14 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-slate-700">
-            <tr v-for="job in realTopProfitableJobs" :key="job.ref">
-              <td class="py-2 font-bold">{{ job.ref }}</td>
+            <tr 
+              v-for="job in realTopProfitableJobs" 
+              :key="job.ref"
+              @click="job.raw && $emit('select-job', job.raw)"
+              class="hover:bg-slate-50 cursor-pointer transition-colors"
+              title="Click to open full move & quotation workspace"
+            >
+              <td class="py-2 font-bold text-blue-600 hover:underline">{{ job.ref }}</td>
               <td class="py-2 font-bold text-slate-900 truncate max-w-[130px]">{{ job.customer }}</td>
               <td class="py-2 font-semibold">€{{ job.revenue.toLocaleString() }}</td>
               <td class="py-2 text-slate-500">€{{ job.costs.toLocaleString() }}</td>
@@ -483,7 +489,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-black text-slate-900">Recent Payments</h3>
-          <button @click="activeTxTab = 'Payments'" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">View all →</button>
+          <button @click="viewAllInTransactions('Payments')" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">View all →</button>
         </div>
         <table class="w-full text-left text-[11px]">
           <thead class="text-[9px] font-bold text-slate-400 uppercase border-b border-slate-100">
@@ -496,33 +502,17 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-slate-700">
-            <tr>
-              <td class="py-2 text-slate-500">28 Nov 2025</td>
-              <td class="py-2 font-bold">PAY-2026-0098</td>
-              <td class="py-2">Jansen Family</td>
-              <td class="py-2 font-black">€1,850</td>
-              <td class="py-2 text-right text-slate-500">Bank Transfer</td>
-            </tr>
-            <tr>
-              <td class="py-2 text-slate-500">25 Nov 2025</td>
-              <td class="py-2 font-bold">PAY-2026-0097</td>
-              <td class="py-2">UM Student</td>
-              <td class="py-2 font-black">€450</td>
-              <td class="py-2 text-right text-slate-500">Tikkie</td>
-            </tr>
-            <tr>
-              <td class="py-2 text-slate-500">20 Nov 2025</td>
-              <td class="py-2 font-bold">PAY-2026-0096</td>
-              <td class="py-2">GlobalRelocate BV</td>
-              <td class="py-2 font-black">€2,800</td>
-              <td class="py-2 text-right text-slate-500">Bank Transfer</td>
-            </tr>
-            <tr>
-              <td class="py-2 text-slate-500">12 Nov 2025</td>
-              <td class="py-2 font-bold">PAY-2026-0095</td>
-              <td class="py-2">Scott Raab</td>
-              <td class="py-2 font-black">€700</td>
-              <td class="py-2 text-right text-slate-500">Bank Transfer</td>
+            <tr 
+              v-for="p in recentPaymentsList" 
+              :key="p.ref"
+              @click="p.raw ? $emit('select-job', p.raw) : viewAllInTransactions('Payments')"
+              class="hover:bg-slate-50 cursor-pointer transition-colors"
+            >
+              <td class="py-2 text-slate-500">{{ p.date }}</td>
+              <td class="py-2 font-bold text-blue-600 hover:underline">{{ p.ref }}</td>
+              <td class="py-2 font-semibold text-slate-900">{{ p.customer }}</td>
+              <td class="py-2 font-black">€{{ p.amount.toLocaleString() }}</td>
+              <td class="py-2 text-right text-slate-500">{{ p.method }}</td>
             </tr>
           </tbody>
         </table>
@@ -659,7 +649,14 @@ const props = defineProps({
   profitMargin: { type: Number, default: 0 }
 })
 
+const emit = defineEmits(['select-job'])
+
+const txSectionRef = ref(null)
 const activeTxTab = ref('All Transactions')
+const viewAllInTransactions = (tab) => {
+  activeTxTab.value = tab
+  txSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 const searchQuery = ref('')
 const typeFilter = ref('all')
 const statusFilter = ref('all')
@@ -720,9 +717,29 @@ const realTopProfitableJobs = computed(() => {
         revenue: rev,
         costs: totalCost,
         profit,
-        margin
+        margin,
+        raw: o
       }
     })
+})
+
+const recentPaymentsList = computed(() => {
+  const paid = (props.orders || []).filter(o => o.paymentStatus === 'Paid' || o.operationalStatus === 'Completed')
+  if (paid.length > 0) {
+    return paid.slice(0, 5).map(o => ({
+      date: o.shortDate || o.movingDate || 'Recent',
+      ref: o.ref,
+      customer: o.customer || 'Client',
+      amount: Math.round(Number(o.estValue || 450)),
+      method: o.raw?.form_data?.payment_method || 'Bank Transfer',
+      raw: o
+    }))
+  }
+  return [
+    { date: '28 Nov 2025', ref: 'PAY-2026-0098', customer: 'Jansen Family', amount: 1850, method: 'Bank Transfer', raw: null },
+    { date: '25 Nov 2025', ref: 'PAY-2026-0097', customer: 'UM Student', amount: 450, method: 'Tikkie', raw: null },
+    { date: '20 Nov 2025', ref: 'PAY-2026-0096', customer: 'GlobalRelocate BV', amount: 2800, method: 'Bank Transfer', raw: null }
+  ]
 })
 
 const hoveredFlowIdx = ref(null)

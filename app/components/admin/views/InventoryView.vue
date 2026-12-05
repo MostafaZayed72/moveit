@@ -11,7 +11,16 @@
           </p>
         </div>
         <div class="flex items-center gap-2">
-          <button class="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-2xs cursor-pointer">
+          <button 
+            @click="openAddModal"
+            class="flex items-center gap-1.5 px-3.5 py-2 bg-[#DC2626] hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-2xs cursor-pointer"
+          >
+            <span>+ Add Item</span>
+          </button>
+          <button 
+            @click="exportInventoryCsv"
+            class="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 shadow-2xs cursor-pointer"
+          >
             <span>📥</span>
             <span>Export</span>
           </button>
@@ -42,8 +51,8 @@
         >
           <div class="space-y-1">
             <p class="text-[11px] font-semibold text-slate-500">Total Items</p>
-            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">68</p>
-            <p class="text-[10px] font-bold text-emerald-600">↗ +12% <span class="text-slate-400 font-normal">vs. last month</span></p>
+            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">{{ inventoryItems.length }}</p>
+            <p class="text-[10px] font-bold text-emerald-600">{{ totalUnitsCount }} <span class="text-slate-400 font-normal">total units</span></p>
           </div>
           <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">📦</span>
         </div>
@@ -57,7 +66,7 @@
         >
           <div class="space-y-1">
             <p class="text-[11px] font-semibold text-slate-500">Items in Stock</p>
-            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">512</p>
+            <p class="text-2xl font-extrabold text-slate-900 font-sans leading-none">{{ inStockCount }}</p>
             <p class="text-[10px] font-bold text-emerald-600">↗ +8% <span class="text-slate-400 font-normal">vs. last month</span></p>
           </div>
           <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">🧊</span>
@@ -203,7 +212,13 @@
                     {{ item.category }}
                   </span>
                 </td>
-                <td class="py-3 px-2.5 font-black text-slate-900 text-center font-sans">{{ item.stock }}</td>
+                <td class="py-3 px-2.5 font-black text-slate-900 text-center font-sans" @click.stop>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button @click="adjustStock(item, -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">−</button>
+                    <span class="min-w-[28px] text-center">{{ item.stock }}</span>
+                    <button @click="adjustStock(item, 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">+</button>
+                  </div>
+                </td>
                 <td class="py-3 px-2.5 text-slate-500 text-center">{{ item.minStock }}</td>
                 <td class="py-3 px-2 text-slate-500">{{ item.unit }}</td>
                 <td class="py-3 px-2.5">
@@ -215,23 +230,20 @@
                   </span>
                 </td>
                 <td class="py-3 px-2.5 text-slate-600">{{ item.location }}</td>
-                <td class="py-3 px-2 text-center text-slate-400">•••</td>
+                <td class="py-3 px-2 text-center" @click.stop>
+                  <div class="inline-flex items-center gap-1">
+                    <button @click="openEditModal(item)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer" title="Edit Item">✎</button>
+                    <button @click="deleteItem(item)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer" title="Delete Item">🗑</button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <div>Showing <span class="font-bold text-slate-800">1–12</span> of <span class="font-bold text-slate-800">68</span></div>
-          <div class="flex items-center gap-1.5">
-            <button class="w-7 h-7 rounded-lg bg-[#DC2626] text-white font-bold">1</button>
-            <button class="w-7 h-7 rounded-lg border border-slate-200 text-slate-700">2</button>
-            <button class="w-7 h-7 rounded-lg border border-slate-200 text-slate-700">3</button>
-            <button class="w-7 h-7 rounded-lg border border-slate-200 text-slate-700">4</button>
-            <button class="w-7 h-7 rounded-lg border border-slate-200 text-slate-700">5</button>
-            <span>...</span>
-            <button class="w-7 h-7 rounded-lg border border-slate-200 text-slate-700">6</button>
-          </div>
+          <div>Showing <span class="font-bold text-slate-800">{{ filteredItems.length }}</span> of <span class="font-bold text-slate-800">{{ inventoryItems.length }}</span> items</div>
+          <div class="text-[11px] text-emerald-600 font-semibold" v-if="saveNotice">{{ saveNotice }}</div>
         </div>
       </div>
     </div>
@@ -298,7 +310,7 @@
           <span class="text-slate-400">SKU</span>
           <div class="flex items-center gap-3">
             <span class="font-bold text-slate-900">{{ selectedItem.sku }}</span>
-            <button class="px-2.5 py-1 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-slate-50">✎ Edit Item</button>
+            <button @click="openEditModal(selectedItem)" class="px-2.5 py-1 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">✎ Edit Item</button>
           </div>
         </div>
         <div class="grid grid-cols-12">
@@ -395,19 +407,93 @@
         </div>
       </div>
     </div>
+
+    <!-- Add / Edit Inventory Item Modal -->
+    <div v-if="showItemModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-black text-slate-900">{{ isEditing ? 'Edit Inventory Item' : 'Add New Inventory Item' }}</h3>
+          <button @click="showItemModal = false" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">✕</button>
+        </div>
+        <div class="p-6 space-y-3 text-xs">
+          <div class="grid grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Icon</label>
+              <input v-model="itemForm.icon" type="text" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-center text-base" />
+            </div>
+            <div class="col-span-3">
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Name *</label>
+              <input v-model="itemForm.name" type="text" placeholder="e.g. Moving Box 60L" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">SKU *</label>
+              <input v-model="itemForm.sku" type="text" placeholder="BOX-60L" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Category</label>
+              <select v-model="itemForm.category" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-semibold">
+                <option value="Moving Boxes">Moving Boxes</option>
+                <option value="Protection">Protection</option>
+                <option value="Equipment">Equipment</option>
+                <option value="Packing Supplies">Packing Supplies</option>
+                <option value="Tools">Tools</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Subtitle / Description</label>
+            <input v-model="itemForm.subtitle" type="text" placeholder="Standard strong box" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Stock</label>
+              <input v-model.number="itemForm.stock" type="number" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Min Stock</label>
+              <input v-model.number="itemForm.minStock" type="number" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Unit</label>
+              <input v-model="itemForm.unit" type="text" placeholder="pcs / rolls" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Location</label>
+            <input v-model="itemForm.location" type="text" placeholder="Warehouse / Van 1" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button @click="showItemModal = false" class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">Cancel</button>
+          <button @click="saveItem" :disabled="isSaving" class="px-5 py-2 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer disabled:opacity-50">
+            {{ isSaving ? 'Saving...' : (isEditing ? 'Save Changes' : 'Add Item') }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useAdminData } from '~/composables/useAdminData'
+
+const { companySettings, fetchCompanySettings } = useAdminData()
 
 const searchQuery = ref('')
 const categoryFilter = ref('all')
 const stockStatusFilter = ref('all')
 const activeDrawerTab = ref('Overview')
 const isDrawerOpen = ref(false)
+const showItemModal = ref(false)
+const isEditing = ref(false)
+const editingOriginalSku = ref('')
+const isSaving = ref(false)
+const saveNotice = ref('')
 
-const inventoryItems = [
+const defaultInventoryItems = [
   { icon: '📦', name: 'Moving Box 60L', subtitle: 'Standard strong box', sku: 'BOX-60L', category: 'Moving Boxes', categoryClass: 'bg-blue-50 text-blue-600', stock: 250, minStock: 50, unit: 'pcs', status: 'In Stock', location: 'Warehouse' },
   { icon: '🧥', name: 'Wardrobe Box', subtitle: 'With hanging rail', sku: 'BOX-WARD', category: 'Moving Boxes', categoryClass: 'bg-blue-50 text-blue-600', stock: 30, minStock: 10, unit: 'pcs', status: 'In Stock', location: 'Warehouse' },
   { icon: '📚', name: 'Book Box 40L', subtitle: 'Heavy duty (weight limit)', sku: 'BOX-40L', category: 'Moving Boxes', categoryClass: 'bg-blue-50 text-blue-600', stock: 120, minStock: 30, unit: 'pcs', status: 'In Stock', location: 'Warehouse' },
@@ -422,10 +508,160 @@ const inventoryItems = [
   { icon: '🧰', name: 'IKEA Assembly Tools', subtitle: 'Complete set', sku: 'EQ-IKEA', category: 'Tools', categoryClass: 'bg-emerald-50 text-emerald-700', stock: 5, minStock: 2, unit: 'sets', status: 'Low Stock', location: 'Van 1' }
 ]
 
-const selectedItem = ref(inventoryItems[0])
+const inventoryItems = ref([...defaultInventoryItems])
+const selectedItem = ref(inventoryItems.value[0])
+
+onMounted(async () => {
+  await fetchCompanySettings()
+  if (Array.isArray(companySettings.value?.inventoryItems) && companySettings.value.inventoryItems.length > 0) {
+    inventoryItems.value = companySettings.value.inventoryItems
+    selectedItem.value = inventoryItems.value[0]
+  }
+})
+
+watch(() => companySettings.value?.inventoryItems, (list) => {
+  if (Array.isArray(list) && list.length > 0) {
+    inventoryItems.value = list
+    if (!selectedItem.value || !list.some(i => i.sku === selectedItem.value.sku)) {
+      selectedItem.value = list[0]
+    }
+  }
+}, { deep: true })
+
+const totalUnitsCount = computed(() => inventoryItems.value.reduce((s, i) => s + Number(i.stock || 0), 0))
+const inStockCount = computed(() => inventoryItems.value.filter(i => i.status === 'In Stock').length)
+
+const getCategoryClass = (cat) => {
+  if (cat === 'Moving Boxes') return 'bg-blue-50 text-blue-600'
+  if (cat === 'Protection') return 'bg-purple-50 text-purple-600'
+  if (cat === 'Equipment') return 'bg-amber-50 text-amber-700'
+  if (cat === 'Tools') return 'bg-emerald-50 text-emerald-700'
+  return 'bg-rose-50 text-rose-600'
+}
+
+const persistInventory = async () => {
+  isSaving.value = true
+  try {
+    const nextSettings = {
+      ...(companySettings.value || {}),
+      inventoryItems: inventoryItems.value
+    }
+    companySettings.value = nextSettings
+    await $fetch('/api/admin/settings', {
+      method: 'POST',
+      body: { settings: nextSettings }
+    })
+    saveNotice.value = '✓ Saved to database'
+    setTimeout(() => { saveNotice.value = '' }, 2500)
+  } catch (err) {
+    console.error('Failed to save inventory:', err)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const itemForm = ref({
+  icon: '📦',
+  name: '',
+  subtitle: '',
+  sku: '',
+  category: 'Moving Boxes',
+  stock: 10,
+  minStock: 5,
+  unit: 'pcs',
+  location: 'Warehouse'
+})
+
+const openAddModal = () => {
+  isEditing.value = false
+  editingOriginalSku.value = ''
+  itemForm.value = {
+    icon: '📦',
+    name: '',
+    subtitle: '',
+    sku: `ITEM-${Math.floor(100 + Math.random() * 900)}`,
+    category: 'Moving Boxes',
+    stock: 20,
+    minStock: 5,
+    unit: 'pcs',
+    location: 'Warehouse'
+  }
+  showItemModal.value = true
+}
+
+const openEditModal = (item) => {
+  isEditing.value = true
+  editingOriginalSku.value = item.sku
+  itemForm.value = {
+    icon: item.icon || '📦',
+    name: item.name || '',
+    subtitle: item.subtitle || '',
+    sku: item.sku || '',
+    category: item.category || 'Moving Boxes',
+    stock: Number(item.stock || 0),
+    minStock: Number(item.minStock || 0),
+    unit: item.unit || 'pcs',
+    location: item.location || 'Warehouse'
+  }
+  showItemModal.value = true
+}
+
+const saveItem = async () => {
+  if (!itemForm.value.name.trim() || !itemForm.value.sku.trim()) return
+  const stockNum = Number(itemForm.value.stock || 0)
+  const minNum = Number(itemForm.value.minStock || 0)
+  const built = {
+    ...itemForm.value,
+    stock: stockNum,
+    minStock: minNum,
+    categoryClass: getCategoryClass(itemForm.value.category),
+    status: stockNum <= minNum ? 'Low Stock' : 'In Stock'
+  }
+  if (isEditing.value) {
+    const idx = inventoryItems.value.findIndex(i => i.sku === editingOriginalSku.value)
+    if (idx !== -1) {
+      inventoryItems.value.splice(idx, 1, built)
+    } else {
+      inventoryItems.value.unshift(built)
+    }
+  } else {
+    inventoryItems.value.unshift(built)
+  }
+  selectedItem.value = built
+  showItemModal.value = false
+  await persistInventory()
+}
+
+const deleteItem = async (item) => {
+  inventoryItems.value = inventoryItems.value.filter(i => i.sku !== item.sku)
+  if (selectedItem.value?.sku === item.sku) {
+    selectedItem.value = inventoryItems.value[0] || null
+  }
+  await persistInventory()
+}
+
+const adjustStock = async (item, delta) => {
+  const nextStock = Math.max(0, Number(item.stock || 0) + delta)
+  item.stock = nextStock
+  item.status = nextStock <= Number(item.minStock || 0) ? 'Low Stock' : 'In Stock'
+  await persistInventory()
+}
+
+const exportInventoryCsv = () => {
+  const headers = ['SKU', 'Name', 'Category', 'Stock', 'MinStock', 'Unit', 'Status', 'Location']
+  const rows = inventoryItems.value.map(i => [i.sku, i.name, i.category, i.stock, i.minStock, i.unit, i.status, i.location])
+  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'moveit-inventory.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 const filteredItems = computed(() => {
-  return inventoryItems.filter(item => {
+  return inventoryItems.value.filter(item => {
     if (categoryFilter.value !== 'all' && item.category !== categoryFilter.value) return false
     if (stockStatusFilter.value !== 'all' && item.status !== stockStatusFilter.value) return false
     if (searchQuery.value) {
