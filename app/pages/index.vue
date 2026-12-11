@@ -101,23 +101,23 @@
     <StatsCounter />
 
     <!-- 4. WHY CHOOSE US -->
-    <BaseSection :badge="$t('home.why_us.badge')" :title="$t('home.why_us.title')">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <BaseSection :badge="$t('home.why_us.badge')" :title="$t('home.why_us.title')" :subtitle="$t('home.why_us.subtitle')">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
         <div
           v-for="(reason, index) in whyUsItems"
           :key="reason.key"
-          class="group relative rounded-3xl overflow-hidden h-72 cursor-pointer"
+          class="group relative rounded-3xl overflow-hidden h-80 cursor-pointer"
           data-aos="fade-up"
           :data-aos-delay="index * 100"
         >
           <img :src="reason.image" :alt="reason.key" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent"></div>
-          <div class="absolute top-5 left-5 w-12 h-12 bg-red-600/90 backdrop-blur-sm rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
-            <span class="text-xl">{{ reason.icon }}</span>
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/45 to-transparent"></div>
+          <div class="absolute top-5 left-5 w-11 h-11 bg-red-600/90 backdrop-blur-sm rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+            <span class="text-lg">{{ reason.icon }}</span>
           </div>
-          <div class="absolute bottom-0 left-0 right-0 p-6">
-            <h4 class="text-xl font-bold text-white mb-1">{{ $t(`home.why_us.${reason.key}.title`) }}</h4>
-            <p class="text-sm text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity duration-500">{{ $t(`home.why_us.${reason.key}.desc`) }}</p>
+          <div class="absolute bottom-0 left-0 right-0 p-5">
+            <h4 class="text-lg font-bold text-white mb-1 leading-snug">{{ $t(`home.why_us.${reason.key}.title`) }}</h4>
+            <p class="text-xs text-slate-200 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-500 leading-relaxed">{{ $t(`home.why_us.${reason.key}.desc`) }}</p>
           </div>
         </div>
       </div>
@@ -277,10 +277,11 @@ const heroStats = [
 
 
 const whyUsItems = [
-  { key: 'fast', icon: '⚡', image: '/images/why_us_fast.png' },
-  { key: 'student', icon: '🎓', image: '/images/why_us_student.png' },
-  { key: 'transparent', icon: '💰', image: '/images/why_us_transparent.png' },
-  { key: 'insured', icon: '🛡️', image: '/images/why_us_insured.png' }
+  { key: 'flexibility', icon: '⚡', image: '/images/why_us_fast.png' },
+  { key: 'experience', icon: '🌍', image: '/images/why_us_student.png' },
+  { key: 'detail', icon: '📋', image: '/images/why_us_transparent.png' },
+  { key: 'care', icon: '🛡️', image: '/images/why_us_handled_with_care.jpg' },
+  { key: 'built', icon: '🤝', image: '/images/why_us_built_around_you.jpg' }
 ]
 
 const bentoServices = [

@@ -19,6 +19,12 @@ export default defineEventHandler(async (event) => {
           .maybeSingle()
 
         if (!error && data) {
+          const safeMembers = Array.isArray(data.team_members)
+            ? data.team_members.map((m: any) => {
+                const { password, ...rest } = m || {}
+                return { ...rest, hasPassword: Boolean(password) }
+              })
+            : data.team_members
           return {
             success: true,
             source: 'supabase',
@@ -26,7 +32,7 @@ export default defineEventHandler(async (event) => {
               general: data.general,
               company: data.company,
               businessHours: data.business_hours,
-              teamMembers: data.team_members,
+              teamMembers: safeMembers,
               servicePackages: data.service_packages,
               notifPrefs: data.notif_prefs,
               billing: data.billing,

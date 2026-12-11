@@ -47,6 +47,7 @@
       <nav class="space-y-1 pt-1">
         <!-- 1. Dashboard -->
         <button 
+          v-if="canView('overview')"
           @click="selectAndClose('overview')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -63,6 +64,7 @@
 
         <!-- 2. Leads & Quotations -->
         <button 
+          v-if="canView('leads')"
           @click="selectAndClose('leads')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -82,6 +84,7 @@
 
         <!-- 3. Moving Jobs -->
         <button 
+          v-if="canView('jobs')"
           @click="selectAndClose('jobs')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -99,6 +102,7 @@
 
         <!-- 4. Moving Calendar -->
         <button 
+          v-if="canView('calendar')"
           @click="selectAndClose('calendar')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -115,6 +119,7 @@
 
         <!-- 5. Customers -->
         <button 
+          v-if="canView('customers')"
           @click="selectAndClose('customers')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -131,6 +136,7 @@
 
         <!-- 6. Inventory -->
         <button 
+          v-if="canView('inventory')"
           @click="selectAndClose('inventory')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -147,6 +153,7 @@
 
         <!-- 7. Vehicles -->
         <button 
+          v-if="canView('vehicles')"
           @click="selectAndClose('vehicles')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -163,6 +170,7 @@
 
         <!-- 8. Team & Crew -->
         <button 
+          v-if="canView('team')"
           @click="selectAndClose('team')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -179,6 +187,7 @@
 
         <!-- 9. Finances -->
         <button 
+          v-if="canView('financials')"
           @click="selectAndClose('financials')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -195,6 +204,7 @@
 
         <!-- 10. Reports -->
         <button 
+          v-if="canView('reports')"
           @click="selectAndClose('reports')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -209,8 +219,43 @@
           <span>Reports</span>
         </button>
 
+        <!-- 10b. Blog & Articles -->
+        <button 
+          v-if="canView('blog')"
+          @click="selectAndClose('blog')"
+          :class="[
+            'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
+            activeView === 'blog' 
+              ? 'bg-[#DC2626] text-white shadow-lg shadow-red-600/25 font-bold' 
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+          ]"
+        >
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/>
+          </svg>
+          <span>Blog &amp; Articles</span>
+        </button>
+
+        <!-- 10c. Moving Services -->
+        <button 
+          v-if="canView('services')"
+          @click="selectAndClose('services')"
+          :class="[
+            'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
+            activeView === 'services' 
+              ? 'bg-[#DC2626] text-white shadow-lg shadow-red-600/25 font-bold' 
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+          ]"
+        >
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          </svg>
+          <span>Moving Services</span>
+        </button>
+
         <!-- 11. Automation -->
         <button 
+          v-if="canView('automation')"
           @click="selectAndClose('automation')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -227,6 +272,7 @@
 
         <!-- 12. Settings -->
         <button 
+          v-if="canView('settings')"
           @click="selectAndClose('settings')"
           :class="[
             'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all text-left cursor-pointer',
@@ -249,6 +295,7 @@
       <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">QUICK ACTIONS</span>
       
       <button 
+        v-if="canEdit('leads')"
         @click="triggerQuickAction('leads', 'add-job')"
         class="w-full flex items-center gap-2.5 px-3 py-2 bg-[#DC2626] hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-600/30 transition-all cursor-pointer"
       >
@@ -257,6 +304,7 @@
       </button>
 
       <button 
+        v-if="canEdit('leads')"
         @click="triggerQuickAction('leads', 'create-quotation')"
         class="w-full flex items-center gap-2.5 px-3 py-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-slate-800 transition-all cursor-pointer"
       >
@@ -265,6 +313,7 @@
       </button>
 
       <button 
+        v-if="canEdit('financials')"
         @click="triggerQuickAction('financials', 'create-invoice')"
         class="w-full flex items-center gap-2.5 px-3 py-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-slate-800 transition-all cursor-pointer"
       >
@@ -273,6 +322,7 @@
       </button>
 
       <button 
+        v-if="canEdit('customers')"
         @click="triggerQuickAction('customers', 'add-customer')"
         class="w-full flex items-center gap-2.5 px-3 py-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-slate-800 transition-all cursor-pointer"
       >
@@ -281,6 +331,7 @@
       </button>
 
       <button 
+        v-if="canEdit('financials')"
         @click="triggerQuickAction('financials', 'add-expense')"
         class="w-full flex items-center gap-2.5 px-3 py-2 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-slate-800 transition-all cursor-pointer"
       >
@@ -304,7 +355,7 @@
 </template>
 
 <script setup>
-defineProps({
+const props = defineProps({
   activeView: {
     type: String,
     default: 'overview'
@@ -324,8 +375,22 @@ defineProps({
   isCollapsed: {
     type: Boolean,
     default: false
+  },
+  permissions: {
+    type: Object,
+    default: () => ({})
   }
 })
+
+const canView = (viewId) => {
+  if (!props.permissions || Object.keys(props.permissions).length === 0) return true
+  return (props.permissions[viewId] || 'none') !== 'none'
+}
+
+const canEdit = (viewId) => {
+  if (!props.permissions || Object.keys(props.permissions).length === 0) return true
+  return props.permissions[viewId] === 'edit'
+}
 
 const emit = defineEmits(['select-view', 'quick-action', 'close', 'toggle-collapse'])
 

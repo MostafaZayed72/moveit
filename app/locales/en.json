@@ -216,22 +216,27 @@
     },
     "why_us": {
       "badge": "WHY MOVEIT",
-      "title": "Why Choose MoveIt?",
-      "fast": {
-        "title": "Fast Response",
-        "desc": "Message us on WhatsApp and get a confirmed quote within minutes, not days."
+      "title": "Why Choose Moveit?",
+      "subtitle": "More than moving belongings. Making new beginnings easier.",
+      "flexibility": {
+        "title": "Flexibility That Works for You",
+        "desc": "Last-minute move or specific schedule? We adapt to your needs and go the extra mile to make it happen whenever possible."
       },
-      "student": {
-        "title": "Student Friendly",
-        "desc": "Flexible hourly pricing and a free ride-along. Built for tight budgets and tight deadlines."
+      "experience": {
+        "title": "Experience Without Borders",
+        "desc": "From local moves to relocations across Europe, we bring hands-on experience and smart solutions to every move."
       },
-      "transparent": {
-        "title": "Transparent Pricing",
-        "desc": "The rate you see is the rate you pay. No fuel charges, no stair fees. Ever."
+      "detail": {
+        "title": "Every Detail Matters",
+        "desc": "Detailed quotations, thorough preparation and careful planning. Less uncertainty, fewer surprises."
       },
-      "insured": {
-        "title": "Insured Moves",
-        "desc": "Every item covered from pickup to delivery. If something goes wrong, we make it right."
+      "care": {
+        "title": "Handled With Care",
+        "desc": "Professional equipment, proven techniques and careful handling. We treat your belongings with the respect they deserve."
+      },
+      "built": {
+        "title": "Built Around You",
+        "desc": "Clear communication, fair pricing and personal attention. Your needs come first, from start to finish."
       }
     },
     "how_it_works": {

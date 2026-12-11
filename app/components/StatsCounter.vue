@@ -2,17 +2,17 @@
   <div class="relative py-24 px-6 overflow-hidden">
     <!-- Background Image -->
     <div class="absolute inset-0">
-      <img src="https://images.unsplash.com/photo-1600518464441-9154a4dea21b?auto=format&fit=crop&q=80&w=1920" class="w-full h-full object-cover" alt="Moving truck" />
-      <div class="absolute inset-0 bg-slate-950/90"></div>
+      <img src="/images/maastricht-fleet-hero.jpg" class="w-full h-full object-cover object-[center_42%]" alt="MoveIt Maastricht fleet by the Maas bridge" />
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/50 to-slate-950/35"></div>
     </div>
 
     <div class="container mx-auto max-w-5xl relative z-10">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-12 text-center">
         <div v-for="stat in stats" :key="stat.label" data-aos="zoom-in">
-          <div class="text-4xl md:text-6xl font-black text-white mb-3">
+          <div class="text-4xl md:text-6xl font-black text-white mb-3 drop-shadow-lg">
             <StatCounter :value="stat.value" :suffix="stat.suffix" :decimals="stat.decimals || 0" />
           </div>
-          <div class="text-sm font-bold uppercase tracking-widest text-red-500">{{ stat.label }}</div>
+          <div class="text-sm font-bold uppercase tracking-widest text-red-500 drop-shadow-md">{{ stat.label }}</div>
         </div>
       </div>
     </div>

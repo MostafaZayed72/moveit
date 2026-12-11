@@ -973,7 +973,27 @@
         <p class="text-xs text-slate-500 font-medium">Reference: QT-2026-{{ activeJob.ref || '0000' }} • Generated dynamically from order specification</p>
       </div>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Language Selector (EN / NL) -->
+        <div class="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-bold">
+          <button
+            type="button"
+            @click="quoteLang = 'en'"
+            :class="quoteLang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            @click="quoteLang = 'nl'"
+            :class="quoteLang === 'nl' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+          >
+            NL
+          </button>
+        </div>
+
         <!-- Print Button -->
         <button 
           @click="printQuoteSheet" 
@@ -1659,7 +1679,7 @@
         </div>
 
         <div class="p-6 overflow-y-auto space-y-4 text-xs flex-1">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-red-50/70 p-3 rounded-2xl border border-red-100">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-red-50/70 p-3 rounded-2xl border border-red-100">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Official Factuur Type</label>
               <select v-model="invoiceDraft.invoiceType" @change="applyInvoiceTypePreset" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-bold">
@@ -1667,6 +1687,13 @@
                 <option value="balance_70">Restbetaling 70% (Final Balance)</option>
                 <option value="extra_work">Meerwerk (Additional Work)</option>
                 <option value="full">Volledige Factuur (100% Full)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Language (Taal)</label>
+              <select v-model="invoiceDraft.lang" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-bold">
+                <option value="nl">Nederlands (NL)</option>
+                <option value="en">English (EN)</option>
               </select>
             </div>
             <div>
@@ -2975,8 +3002,10 @@ const saveTimelineSchedule = () => {
 }
 
 // --- Edit & Customize Invoice Modal State ---
+const quoteLang = ref('en')
 const showEditInvoiceModal = ref(false)
 const invoiceDraft = ref({
+  lang: 'nl',
   invoiceType: 'deposit_30',
   invNumber: '',
   date: '',
@@ -3032,6 +3061,7 @@ const openEditInvoiceModal = () => {
   const job = activeJob.value
   const cleanRef = String(job.ref || '1101').replace(/[^0-9A-Za-z-]/g, '')
   invoiceDraft.value = {
+    lang: 'nl',
     invoiceType: 'deposit_30',
     invNumber: `INV-26-${cleanRef}`,
     date: new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }),
@@ -3058,6 +3088,7 @@ const generateEditedInvoicePDF = () => {
   const job = activeJob.value
   const ok = generateMoveItInvoicePDF({
     ...job,
+    lang: invoiceDraft.value.lang,
     invoiceType: invoiceDraft.value.invoiceType,
     invNumber: invoiceDraft.value.invNumber,
     quoteRef: `QT-${String(job.ref || '').replace(/[^0-9A-Za-z]/g, '')}`,
@@ -3301,6 +3332,7 @@ const downloadQuotePDF = async () => {
     const job = activeJob.value
     const ok = await generateMoveItQuotationPDF({
       ...job,
+      lang: quoteLang.value,
       estValue: totalIncVat.value || job.estValue || job.actual_revenue || job.est_revenue,
       volumeM3: volumeM3.value || job.raw?.form_data?.estimated_volume_m3,
       photos: photos.value || job.raw?.form_data?.photos || [],

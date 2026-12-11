@@ -105,6 +105,7 @@
 
       <!-- + New Dropdown Button (Red Pill) -->
       <button 
+        v-if="canEditCurrent"
         @click="$emit('primary-action')"
         class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-md shadow-red-600/30 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
       >
@@ -163,17 +164,22 @@
         </div>
       </div>
 
-      <!-- User Profile Avatar & Dropdown -->
+      <!-- User Profile Avatar & Switch / Logout -->
       <div class="flex items-center gap-2 pl-2 border-l border-slate-200">
         <div class="w-8 h-8 rounded-full bg-[#0284C7] flex items-center justify-center font-bold text-white text-xs shadow-xs">
-          AD
+          {{ userInitials }}
         </div>
-        <div class="hidden md:flex items-center gap-1 cursor-pointer">
-          <span class="text-xs font-bold text-slate-800">Admin</span>
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-          </svg>
+        <div class="hidden md:flex flex-col leading-tight">
+          <span class="text-xs font-bold text-slate-800">{{ currentUser?.name || 'Admin' }}</span>
+          <span class="text-[10px] font-semibold text-slate-400">{{ currentUser?.role || 'Admin' }}</span>
         </div>
+        <button
+          @click="$emit('logout')"
+          class="ml-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-[#DC2626] text-[10px] font-bold cursor-pointer transition-colors"
+          title="Switch User / Sign Out"
+        >
+          Switch User
+        </button>
       </div>
     </div>
 
@@ -304,10 +310,23 @@ const props = defineProps({
   isSidebarCollapsed: {
     type: Boolean,
     default: false
+  },
+  canEditCurrent: {
+    type: Boolean,
+    default: true
+  },
+  currentUser: {
+    type: Object,
+    default: null
   }
 })
 
-const emit = defineEmits(['primary-action', 'toggle-sidebar', 'toggle-collapse', 'select-result'])
+const userInitials = computed(() => {
+  const n = props.currentUser?.name || 'Admin'
+  return n.split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase() || 'AD'
+})
+
+const emit = defineEmits(['primary-action', 'toggle-sidebar', 'toggle-collapse', 'select-result', 'logout'])
 
 const globalSearchQuery = ref('')
 const isSearchFocused = ref(false)

@@ -531,6 +531,7 @@
             <tr>
               <th class="py-3 px-3">TEAM MEMBER</th>
               <th class="py-3 px-3">ROLE</th>
+              <th class="py-3 px-3">PERMISSIONS</th>
               <th class="py-3 px-3">CONTACT</th>
               <th class="py-3 px-3">HOURLY RATE</th>
               <th class="py-3 px-3 text-center">STATUS</th>
@@ -557,6 +558,16 @@
                 >
                   {{ u.role }}
                 </span>
+              </td>
+              <td class="py-3 px-3">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-[11px] font-bold text-slate-800">
+                    {{ summarizePermissions(u.permissions || getRoleDefaultPermissions(u.role)).editCount }} Edit · {{ summarizePermissions(u.permissions || getRoleDefaultPermissions(u.role)).viewCount }} View
+                  </span>
+                  <span class="text-[10px]" :class="(u.hasPassword || u.password) ? 'text-emerald-600 font-semibold' : 'text-amber-600'">
+                    {{ (u.hasPassword || u.password) ? '● Login Active' : '○ No Password Set' }}
+                  </span>
+                </div>
               </td>
               <td class="py-3 px-3 font-semibold">{{ u.phone }}</td>
               <td class="py-3 px-3 font-bold font-sans">€{{ u.hourlyRate.toFixed(2) }}/hr</td>
@@ -980,32 +991,48 @@
       class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
       @click.self="showAddMemberModal = false"
     >
-      <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 class="text-base font-black text-slate-900">Add New Team Member</h3>
-          <button @click="showAddMemberModal = false" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <div>
+            <h3 class="text-base font-black text-slate-900">Create New User Account</h3>
+            <p class="text-[10px] text-slate-500">Set login credentials, role, and per-module View / Edit permissions</p>
+          </div>
+          <button @click="showAddMemberModal = false" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer">✕</button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Full Name</label>
-            <input v-model="newMember.name" type="text" placeholder="e.g. Robin van Persie" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
+        <div class="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Full Name *</label>
+              <input v-model="newMember.name" type="text" placeholder="e.g. Robin van Persie" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Email Address (Login) *</label>
+              <input v-model="newMember.email" type="email" placeholder="robin@moveit-maastricht.nl" class="w-full p-2.5 border border-slate-300 rounded-xl" />
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Email Address</label>
-            <input v-model="newMember.email" type="email" placeholder="robin@moveit-maastricht.nl" class="w-full p-2.5 border border-slate-300 rounded-xl" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Login Password *</label>
+              <input v-model="newMember.password" type="password" placeholder="Set account password" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Phone Number</label>
+              <input v-model="newMember.phone" type="text" placeholder="+31 6 1234 5678" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Phone Number</label>
-            <input v-model="newMember.phone" type="text" placeholder="+31 6 1234 5678" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
-          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Role</label>
-              <select v-model="newMember.role" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold">
+              <select v-model="newMember.role" @change="applyRolePresetTo(newMember)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold">
                 <option value="Move Coordinator">Move Coordinator</option>
                 <option value="Lead Mover">Lead Mover</option>
                 <option value="Mover">Mover</option>
+                <option value="Driver">Driver</option>
+                <option value="Driver & Mover">Driver & Mover</option>
+                <option value="Office Manager">Office Manager</option>
                 <option value="Admin">Admin</option>
               </select>
             </div>
@@ -1014,14 +1041,57 @@
               <input type="number" step="0.5" v-model.number="newMember.hourlyRate" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold" />
             </div>
           </div>
+
+          <!-- Granular Permissions Matrix -->
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Account Access &amp; Permissions</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" @click="applyRolePresetTo(newMember)" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[10px] font-bold cursor-pointer">Role Defaults</button>
+                <button type="button" @click="setAllPermissions(newMember, 'view')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[10px] font-bold cursor-pointer">All View Only</button>
+                <button type="button" @click="setAllPermissions(newMember, 'edit')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold cursor-pointer">All Edit</button>
+              </div>
+            </div>
+            <div class="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-56 overflow-y-auto">
+              <div v-for="mod in ADMIN_MODULES" :key="'new-'+mod.id" class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50">
+                <span class="font-bold text-slate-800">{{ mod.label }}</span>
+                <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                  <button
+                    type="button"
+                    @click="newMember.permissions[mod.id] = 'none'"
+                    :class="newMember.permissions[mod.id] === 'none' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    Hidden
+                  </button>
+                  <button
+                    type="button"
+                    @click="newMember.permissions[mod.id] = 'view'"
+                    :class="newMember.permissions[mod.id] === 'view' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    View Only
+                  </button>
+                  <button
+                    type="button"
+                    @click="newMember.permissions[mod.id] = 'edit'"
+                    :class="newMember.permissions[mod.id] === 'edit' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    View &amp; Edit
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+        <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between">
           <button @click="showAddMemberModal = false" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
             Cancel
           </button>
           <button @click="saveNewMember" class="px-5 py-2 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer">
-            Add Staff Member
+            Create Account &amp; Save
           </button>
         </div>
       </div>
@@ -1033,30 +1103,38 @@
       class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
       @click.self="showEditMemberModal = false"
     >
-      <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
           <div class="flex items-center gap-2">
             <span class="w-8 h-8 rounded-full bg-red-100 text-[#DC2626] flex items-center justify-center font-bold text-sm">✎</span>
             <div>
-              <h3 class="text-base font-black text-slate-900">Edit Team Member</h3>
-              <p class="text-[10px] text-slate-400">Modify personal details, permissions, and hourly wage</p>
+              <h3 class="text-base font-black text-slate-900">Edit User Account &amp; Permissions</h3>
+              <p class="text-[10px] text-slate-400">Modify details, login password, role, and per-module permissions</p>
             </div>
           </div>
           <button @click="showEditMemberModal = false" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer">✕</button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Full Name</label>
-            <input v-model="editingMember.name" type="text" placeholder="Full name" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+        <div class="p-6 overflow-y-auto space-y-3 text-xs flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Full Name</label>
+              <input v-model="editingMember.name" type="text" placeholder="Full name" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Email Address (Login)</label>
+              <input v-model="editingMember.email" type="email" placeholder="email@moveit-maastricht.nl" class="w-full p-2.5 border border-slate-300 rounded-xl focus:border-red-500 focus:outline-none" />
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Email Address</label>
-            <input v-model="editingMember.email" type="email" placeholder="email@moveit-maastricht.nl" class="w-full p-2.5 border border-slate-300 rounded-xl focus:border-red-500 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Phone Number</label>
-            <input v-model="editingMember.phone" type="text" placeholder="+31 6 ..." class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">New Password (leave blank to keep)</label>
+              <input v-model="editingMember.password" type="password" placeholder="••••••" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Phone Number</label>
+              <input v-model="editingMember.phone" type="text" placeholder="+31 6 ..." class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -1067,6 +1145,7 @@
                 <option value="Lead Mover">Lead Mover</option>
                 <option value="Mover">Mover</option>
                 <option value="Driver">Driver</option>
+                <option value="Driver & Mover">Driver & Mover</option>
                 <option value="Office Manager">Office Manager</option>
               </select>
             </div>
@@ -1075,15 +1154,58 @@
               <input type="number" step="0.5" v-model.number="editingMember.hourlyRate" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
             </div>
           </div>
-          <div class="pt-2">
+          <div>
             <label class="flex items-center gap-2 cursor-pointer select-none">
               <input type="checkbox" v-model="editingMember.active" class="rounded text-red-600 focus:ring-red-500 cursor-pointer" />
-              <span class="text-xs font-bold text-slate-700">Account Active (Permitted to accept moves & login)</span>
+              <span class="text-xs font-bold text-slate-700">Account Active (Permitted to accept moves &amp; login)</span>
             </label>
+          </div>
+
+          <!-- Granular Permissions Matrix -->
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Account Access &amp; Permissions</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" @click="applyRolePresetTo(editingMember)" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[10px] font-bold cursor-pointer">Role Defaults</button>
+                <button type="button" @click="setAllPermissions(editingMember, 'view')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[10px] font-bold cursor-pointer">All View Only</button>
+                <button type="button" @click="setAllPermissions(editingMember, 'edit')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold cursor-pointer">All Edit</button>
+              </div>
+            </div>
+            <div class="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-56 overflow-y-auto">
+              <div v-for="mod in ADMIN_MODULES" :key="'edit-'+mod.id" class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50">
+                <span class="font-bold text-slate-800">{{ mod.label }}</span>
+                <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                  <button
+                    type="button"
+                    @click="editingMember.permissions[mod.id] = 'none'"
+                    :class="editingMember.permissions[mod.id] === 'none' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    Hidden
+                  </button>
+                  <button
+                    type="button"
+                    @click="editingMember.permissions[mod.id] = 'view'"
+                    :class="editingMember.permissions[mod.id] === 'view' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    View Only
+                  </button>
+                  <button
+                    type="button"
+                    @click="editingMember.permissions[mod.id] = 'edit'"
+                    :class="editingMember.permissions[mod.id] === 'edit' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-500'"
+                    class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer"
+                  >
+                    View &amp; Edit
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/70">
           <button @click="showEditMemberModal = false" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
             Cancel
           </button>
@@ -1207,6 +1329,7 @@
 import { ref, onMounted } from 'vue'
 import { jsPDF } from 'jspdf'
 import { MOVEIT_LOGO_BASE64 } from '~/utils/pdfBranding'
+import { ADMIN_MODULES, getRoleDefaultPermissions, summarizePermissions } from '~/utils/adminPermissions'
 
 const emit = defineEmits(['add-member', 'settings-saved'])
 
@@ -1299,13 +1422,34 @@ const editingMember = ref(null)
 const newMember = ref({
   name: '',
   email: '',
+  password: '',
   phone: '',
   role: 'Mover',
-  hourlyRate: 18.00
+  hourlyRate: 18.00,
+  permissions: getRoleDefaultPermissions('Mover')
 })
 
+const applyRolePresetTo = (target) => {
+  if (!target) return
+  target.permissions = getRoleDefaultPermissions(target.role || 'Mover')
+}
+
+const setAllPermissions = (target, level) => {
+  if (!target) return
+  const next = {}
+  for (const m of ADMIN_MODULES) next[m.id] = level
+  target.permissions = next
+}
+
 const openEditMember = (member) => {
-  editingMember.value = { ...member }
+  editingMember.value = {
+    ...member,
+    password: '',
+    permissions: {
+      ...getRoleDefaultPermissions(member.role || 'Mover'),
+      ...(member.permissions || {})
+    }
+  }
   showEditMemberModal.value = true
 }
 
@@ -1313,7 +1457,13 @@ const saveEditMember = async () => {
   if (!editingMember.value || !editingMember.value.name) return
   const index = teamMembers.value.findIndex(m => m.id === editingMember.value.id)
   if (index !== -1) {
-    teamMembers.value[index] = { ...editingMember.value }
+    const updated = { ...editingMember.value }
+    if (updated.password && updated.password.trim()) {
+      updated.hasPassword = true
+    } else {
+      delete updated.password
+    }
+    teamMembers.value[index] = updated
     triggerToast(`Updated ${editingMember.value.name} successfully!`)
     await saveAllSettings()
   }
@@ -1322,15 +1472,27 @@ const saveEditMember = async () => {
 }
 
 const saveNewMember = async () => {
-  if (!newMember.value.name) return
+  if (!newMember.value.name || !newMember.value.email) {
+    triggerToast('Please enter full name and email address.')
+    return
+  }
   teamMembers.value.push({
     id: String(Date.now()),
     ...newMember.value,
+    hasPassword: Boolean(newMember.value.password),
     active: true
   })
   showAddMemberModal.value = false
-  newMember.value = { name: '', email: '', phone: '', role: 'Mover', hourlyRate: 18.00 }
-  triggerToast('Staff member added successfully!')
+  newMember.value = {
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+    role: 'Mover',
+    hourlyRate: 18.00,
+    permissions: getRoleDefaultPermissions('Mover')
+  }
+  triggerToast('User account created & saved!')
   await saveAllSettings()
 }
 

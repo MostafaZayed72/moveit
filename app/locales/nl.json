@@ -172,22 +172,27 @@
     },
     "why_us": {
       "badge": "WAAROM MOVEIT",
-      "title": "Waarom Kiezen voor MoveIt?",
-      "fast": {
-        "title": "Snelle Reactie",
-        "desc": "Stuur ons een bericht via WhatsApp en ontvang binnen enkele minuten, niet dagen, een bevestigde offerte."
+      "title": "Waarom Kiezen voor Moveit?",
+      "subtitle": "Meer dan alleen spullen verhuizen. Een nieuw begin makkelijker maken.",
+      "flexibility": {
+        "title": "Flexibiliteit die voor je Werkt",
+        "desc": "Last-minute verhuizing of een specifiek tijdschema? Wij passen ons aan jouw wensen aan en doen altijd een stap extra waar mogelijk."
       },
-      "student": {
-        "title": "Studentvriendelijk",
-        "desc": "Flexibele uurprijzen en gratis meerijden. Gebouwd voor strakke budgetten en strakke deadlines."
+      "experience": {
+        "title": "Ervaring Zonder Grenzen",
+        "desc": "Van lokale verhuizingen tot verhuizingen door heel Europa: wij brengen praktijkervaring en slimme oplossingen bij elke verhuizing."
       },
-      "transparent": {
-        "title": "Transparante Prijzen",
-        "desc": "De prijs die je ziet is de prijs die je betaalt. Geen brandstofkosten, geen trappenkosten. Nooit."
+      "detail": {
+        "title": "Elk Detail Telt",
+        "desc": "Duidelijke offertes, grondige voorbereiding en zorgvuldige planning. Minder onzekerheid, minder verrassingen."
       },
-      "insured": {
-        "title": "Verzekerde Verhuizingen",
-        "desc": "Elk item gedekt van ophalen tot bezorgen. Als er iets misgaat, lossen we het op."
+      "care": {
+        "title": "Met Zorg Behandeld",
+        "desc": "Professionele materialen, bewezen technieken en zorgvuldige behandeling. Wij gaan met jouw spullen om met het respect dat ze verdienen."
+      },
+      "built": {
+        "title": "Gebouwd Rondom Jou",
+        "desc": "Heldere communicatie, eerlijke prijzen en persoonlijke aandacht. Jouw wensen staan altijd centraal, van begin tot eind."
       }
     },
     "how_it_works": {

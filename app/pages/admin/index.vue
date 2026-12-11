@@ -1,5 +1,33 @@
 <template>
-  <div class="admin-inter font-inter min-h-screen bg-[#F8FAFC] text-slate-900 flex antialiased selection:bg-red-500 selection:text-white print:block print:bg-white print:min-h-0 print:h-auto print:overflow-visible">
+  <!-- Login Gate when not authenticated -->
+  <div v-if="!currentUser" class="admin-inter font-inter min-h-screen bg-[#0F141F] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-slate-200 space-y-6">
+      <div class="text-center space-y-2">
+        <img src="/images/logo.svg" alt="MoveIt Logo" class="h-10 mx-auto object-contain bg-[#0F141F] px-4 py-2 rounded-2xl" />
+        <h1 class="text-xl font-black text-slate-900 pt-2">MoveIt Maastricht CRM</h1>
+        <p class="text-xs text-slate-500">Sign in with your Admin or Staff account</p>
+      </div>
+
+      <form @submit.prevent="submitLogin" class="space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Email Address</label>
+          <input v-model="loginForm.email" type="email" required placeholder="info@moveitmaastricht.nl" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-red-500" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Password</label>
+          <input v-model="loginForm.password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-red-500" />
+        </div>
+        <div v-if="loginError" class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-center">
+          {{ loginError }}
+        </div>
+        <button type="submit" :disabled="isLoggingIn" class="w-full py-3 bg-[#DC2626] hover:bg-red-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-lg shadow-red-600/30 transition-all cursor-pointer">
+          {{ isLoggingIn ? 'Signing in...' : 'Sign In to Dashboard' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div v-else class="admin-inter font-inter min-h-screen bg-[#F8FAFC] text-slate-900 flex antialiased selection:bg-red-500 selection:text-white print:block print:bg-white print:min-h-0 print:h-auto print:overflow-visible">
     <!-- 1. Left Sidebar Navigation (Dark Slate & Vibrant Red) -->
     <AdminSidebar 
       :active-view="currentView"
@@ -7,6 +35,7 @@
       :jobs-count="movingJobsOrders.length"
       :is-open="isSidebarOpen"
       :is-collapsed="isSidebarCollapsed"
+      :permissions="currentUser?.permissions || {}"
       @close="isSidebarOpen = false"
       @toggle-collapse="isSidebarCollapsed = !isSidebarCollapsed"
       @select-view="handleViewSelect"
@@ -15,7 +44,7 @@
 
     <!-- 2. Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden max-h-screen print:overflow-visible print:max-h-none print:w-full">
-      <!-- Top Sticky Header (Visible across all 12 CRM views) -->
+      <!-- Top Sticky Header (Visible across all CRM views) -->
       <AdminHeader 
         class="print:hidden"
         :title="viewMeta.title"
@@ -23,15 +52,26 @@
         :action-button-text="viewMeta.actionText"
         :orders="formattedOrders"
         :is-sidebar-collapsed="isSidebarCollapsed"
+        :can-edit-current="canEditCurrent"
+        :current-user="currentUser"
         @primary-action="handlePrimaryAction"
         @toggle-sidebar="isSidebarOpen = !isSidebarOpen"
         @toggle-collapse="isSidebarCollapsed = !isSidebarCollapsed"
         @select-result="openMoveDetail"
+        @logout="handleLogout"
       />
 
       <!-- Content Views Body -->
       <main class="flex-1 p-3 sm:p-4 max-w-[1750px] w-full mx-auto print:p-0 print:m-0 print:max-w-none">
-        <div :key="currentView">
+        <!-- View-Only Banner -->
+        <div
+          v-if="!canEditCurrent"
+          class="mb-3 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center justify-between gap-2 print:hidden"
+        >
+          <span>👁️ View-Only Access — You can browse this section, but editing and deleting are restricted for your account ({{ currentUser?.role }}).</span>
+        </div>
+
+        <div :key="currentView" :class="!canEditCurrent ? 'admin-view-readonly' : ''">
           <!-- Screen 1: Overview Dashboard (1 Dashboard.png) -->
           <OverviewView 
             v-if="currentView === 'overview'" 
@@ -125,6 +165,13 @@
             :orders="formattedOrders"
             :customers="realCustomers"
             :total-revenue="totalRevenue"
+          />
+
+          <!-- Screen 10b/c: Blog & Moving Services CMS -->
+          <ContentView
+            v-else-if="currentView === 'blog' || currentView === 'services'"
+            ref="contentViewRef"
+            :initial-tab="currentView"
           />
 
           <!-- Screen 11: Automation (11 Automation.png) -->
@@ -260,7 +307,81 @@ import TeamView from '~/components/admin/views/TeamView.vue'
 import FinancialsView from '~/components/admin/views/FinancialsView.vue'
 import AnalyticsView from '~/components/admin/views/AnalyticsView.vue'
 import AutomationView from '~/components/admin/views/AutomationView.vue'
+import ContentView from '~/components/admin/views/ContentView.vue'
 import SettingsView from '~/components/admin/views/SettingsView.vue'
+import { ADMIN_MODULES } from '~/utils/adminPermissions'
+
+// --- Auth & Granular Permissions Session ---
+const AUTH_STORAGE_KEY = 'moveit_admin_user_v1'
+const currentUser = ref(null)
+const loginForm = ref({ email: '', password: '' })
+const loginError = ref('')
+const isLoggingIn = ref(false)
+
+if (import.meta.client) {
+  try {
+    const saved = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (saved) currentUser.value = JSON.parse(saved)
+  } catch {
+    currentUser.value = null
+  }
+}
+
+const getFirstAllowedView = (perms) => {
+  if (!perms || Object.keys(perms).length === 0) return 'overview'
+  const first = ADMIN_MODULES.find(m => (perms[m.id] || 'none') !== 'none')
+  return first ? first.id : 'overview'
+}
+
+const submitLogin = async () => {
+  loginError.value = ''
+  isLoggingIn.value = true
+  try {
+    const res = await $fetch('/api/admin/auth', {
+      method: 'POST',
+      body: { email: loginForm.value.email, password: loginForm.value.password }
+    })
+    if (res?.success && res?.user) {
+      currentUser.value = res.user
+      if (import.meta.client) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(res.user))
+      }
+      currentView.value = getFirstAllowedView(res.user.permissions)
+      loginForm.value = { email: '', password: '' }
+    }
+  } catch (err) {
+    loginError.value = err?.data?.statusMessage || err?.statusMessage || 'Invalid email or password'
+  } finally {
+    isLoggingIn.value = false
+  }
+}
+
+const handleLogout = () => {
+  currentUser.value = null
+  if (import.meta.client) {
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+  }
+}
+
+const canViewView = (viewId) => {
+  const perms = currentUser.value?.permissions
+  if (!perms || Object.keys(perms).length === 0) return true
+  if (viewId === 'move_detail') {
+    return (perms.jobs || 'none') !== 'none' || (perms.leads || 'none') !== 'none'
+  }
+  const key = viewId === 'analytics' ? 'reports' : viewId
+  return (perms[key] || 'none') !== 'none'
+}
+
+const canEditView = (viewId) => {
+  const perms = currentUser.value?.permissions
+  if (!perms || Object.keys(perms).length === 0) return true
+  if (viewId === 'move_detail') {
+    return perms.jobs === 'edit' || perms.leads === 'edit'
+  }
+  const key = viewId === 'analytics' ? 'reports' : viewId
+  return perms[key] === 'edit'
+}
 
 const {
   formattedOrders,
@@ -337,9 +458,12 @@ const newForm = ref({
 })
 
 const handleViewSelect = (viewId) => {
+  if (!canViewView(viewId)) return
   previousView.value = currentView.value
   currentView.value = viewId
 }
+
+const canEditCurrent = computed(() => canEditView(currentView.value))
 
 const openMoveDetail = (job) => {
   const targetId = job?.id || job?.raw?.id || null
@@ -350,6 +474,7 @@ const openMoveDetail = (job) => {
 }
 
 const settingsViewRef = ref(null)
+const contentViewRef = ref(null)
 const pendingQuickAction = ref('')
 
 const handleQuickAction = ({ view, action }) => {
@@ -363,9 +488,14 @@ const handleQuickAction = ({ view, action }) => {
 }
 
 const handlePrimaryAction = () => {
+  if (!canEditCurrent.value) return
   if (currentView.value === 'settings') {
     if (settingsViewRef.value && typeof settingsViewRef.value.saveAllSettings === 'function') {
       settingsViewRef.value.saveAllSettings()
+    }
+  } else if (currentView.value === 'blog' || currentView.value === 'services') {
+    if (contentViewRef.value && typeof contentViewRef.value.openAddCurrent === 'function') {
+      contentViewRef.value.openAddCurrent()
     }
   } else if (currentView.value === 'financials') {
     pendingQuickAction.value = 'add-expense'
@@ -375,11 +505,12 @@ const handlePrimaryAction = () => {
 }
 
 const handleUpdateStatus = async (payload) => {
-  if (!payload || !payload.id) return
+  if (!canEditCurrent.value || !payload || !payload.id) return
   await updateThreeTrackStatus(payload.id, payload)
 }
 
 const handleDeleteOrder = async (orderOrId) => {
+  if (!canEditCurrent.value) return
   const id = typeof orderOrId === 'string' ? orderOrId : (orderOrId?.id || orderOrId?.raw?.id)
   if (!id) return
   if (typeof window !== 'undefined' && !window.confirm('Are you sure you want to permanently delete this order/lead from the database? This cannot be undone.')) {
@@ -435,6 +566,10 @@ const viewMeta = computed(() => {
       return { title: 'Reports', subtitle: '', actionText: 'Generate Report' }
     case 'automation':
       return { title: 'Automation', subtitle: '', actionText: 'New Automation' }
+    case 'blog':
+      return { title: 'Blog & Articles', subtitle: '', actionText: 'New Article' }
+    case 'services':
+      return { title: 'Moving Services', subtitle: '', actionText: 'New Service' }
     case 'settings':
       return { title: 'Settings', subtitle: '', actionText: 'Save Settings' }
     default:
@@ -456,5 +591,11 @@ const viewMeta = computed(() => {
 .fade-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+.admin-view-readonly input,
+.admin-view-readonly textarea,
+.admin-view-readonly select {
+  pointer-events: none;
+  opacity: 0.78;
 }
 </style>

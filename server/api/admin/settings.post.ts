@@ -12,12 +12,42 @@ export default defineEventHandler(async (event) => {
       // Non-fatal if context is unavailable
     }
 
+    let incomingMembers = Array.isArray(body.teamMembers) ? body.teamMembers : []
+
+    if (supabase && incomingMembers.length > 0) {
+      try {
+        const { data: existingRow } = await supabase
+          .from('company_settings')
+          .select('team_members')
+          .eq('id', 'default')
+          .maybeSingle()
+
+        const existingMap = new Map<string, any>()
+        if (Array.isArray(existingRow?.team_members)) {
+          for (const em of existingRow.team_members) {
+            if (em?.id) existingMap.set(String(em.id), em)
+          }
+        }
+
+        incomingMembers = incomingMembers.map((m: any) => {
+          const prev = existingMap.get(String(m?.id || ''))
+          const { hasPassword, ...clean } = m || {}
+          if (!clean.password && prev?.password) {
+            clean.password = prev.password
+          }
+          return clean
+        })
+      } catch {
+        // Ignore lookup error and save incoming members as-is
+      }
+    }
+
     const payload = {
       id: 'default',
       general: body.general || {},
       company: body.company || {},
       business_hours: body.businessHours || [],
-      team_members: body.teamMembers || [],
+      team_members: incomingMembers,
       service_packages: body.servicePackages || [],
       notif_prefs: body.notifPrefs || [],
       billing: body.billing || {},
