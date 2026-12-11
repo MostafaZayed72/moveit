@@ -1484,7 +1484,6 @@
               <span class="text-2xl font-black text-[#DC2626]">-it</span>
             </div>
           </div>
-          <p class="text-[11px] font-black text-slate-900 uppercase tracking-widest">Premium Relocation & Logistics Services</p>
           <p class="text-[11px] text-slate-500 max-w-sm leading-relaxed">People. Places. New Beginnings. Official residential & corporate moving services across the Netherlands & Europe.</p>
         </div>
 
@@ -2022,13 +2021,13 @@ const autoDispatchPreviewText = computed(() => {
 
   switch (autoDispatchType.value) {
     case 'quote_followup':
-      return `Dear ${cust},\n\nWe wanted to follow up on your MoveIt Maastricht quotation (${refCode}) for your relocation along ${route}.\nTotal estimated: €${price}.\n\nOur moving schedule is filling fast. You can accept your quotation and secure your moving crew directly here:\nhttps://moveit-maastricht.nl/accept/${refCode}\n\nWarm regards,\nMoveIt Maastricht Team\n+31 6 21713503`
+      return `Dear ${cust},\n\nWe wanted to follow up on your MoveIt Maastricht quotation (${refCode}) for your relocation along ${route}.\nTotal estimated: €${price}.\n\nOur moving schedule is filling fast. You can accept your quotation and secure your moving crew directly here:\nhttps://moveitmaastricht.nl/accept/${refCode}\n\nWarm regards,\nMoveIt Maastricht Team\n+31 6 8409 4271`
     case 'job_reminder':
-      return `Hello ${cust},\n\nThis is a friendly reminder that your MoveIt Maastricht move is scheduled for ${date}!\n• Route: ${route}\n• Assigned Van: ${vehicleModel.value || 'Van 1'}\n• Team: ${activeJob.value.assignedCrew || '2 Professional Movers'}\n\nPlease have parking arranged at both addresses and fragile items packed. Contact us at +31 6 21713503 if you need any assistance.`
+      return `Hello ${cust},\n\nThis is a friendly reminder that your MoveIt Maastricht move is scheduled for ${date}!\n• Route: ${route}\n• Assigned Van: ${vehicleModel.value || 'Van 1'}\n• Team: ${activeJob.value.assignedCrew || '2 Professional Movers'}\n\nPlease have parking arranged at both addresses and fragile items packed. Contact us at +31 6 8409 4271 if you need any assistance.`
     case 'review_request':
       return `Dear ${cust},\n\nThank you for choosing MoveIt Maastricht for your move! We hope our team delivered an exceptional moving experience.\n\nCould you spare 60 seconds to leave us a 5-star Google review? Your feedback helps our family business tremendously:\nhttps://g.page/r/moveit-maastricht/review\n\nThank you!\nMoveIt Maastricht Management`
     case 'invoice_reminder':
-      return `Dear ${cust},\n\nPlease find your official MoveIt Maastricht invoice for relocation ${refCode}.\nTotal Due: €${price}.\n\nYou can remit payment via iDEAL or SEPA Bank Transfer to NL44 RABO 0123 4567 89 quoting reference ${refCode}.\n\nThank you for choosing MoveIt Maastricht!`
+      return `Dear ${cust},\n\nPlease find your official MoveIt Maastricht invoice for relocation ${refCode}.\nTotal Due: €${price}.\n\nYou can remit payment via ING Bank transfer to NL97 INGB 0108081591 (BIC: INGBNL2A) quoting reference ${refCode}.\n\nThank you for choosing MoveIt Maastricht!`
     default:
       return `Hello ${cust}, this is a notification regarding your MoveIt Maastricht reservation (${refCode}).`
   }
