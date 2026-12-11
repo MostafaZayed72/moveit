@@ -352,14 +352,33 @@
                   </button>
                 </td>
                 <td class="py-3 px-2.5 text-slate-600">{{ tx.method }}</td>
-                <td class="py-3 px-2 text-center">
-                  <button
-                    @click="downloadTxInvoicePDF(tx)"
-                    class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#DC2626] hover:text-white text-slate-700 text-[10px] font-bold transition-colors cursor-pointer"
-                    title="Download A4 PDF Document"
-                  >
-                    📄 PDF
-                  </button>
+                <td class="py-3 px-2 text-center whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      @click="downloadTxInvoicePDF(tx)"
+                      class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#DC2626] hover:text-white text-slate-700 text-[10px] font-bold transition-colors cursor-pointer"
+                      title="Download Official Factuur PDF"
+                    >
+                      📄 PDF
+                    </button>
+                    <button
+                      v-if="tx.docUrl"
+                      @click="previewDocTx = tx"
+                      class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 text-[10px] font-bold transition-colors cursor-pointer"
+                      :title="tx.docName || 'View Attached Document'"
+                    >
+                      📎 Doc
+                    </button>
+                    <a
+                      v-if="tx.paymentLink"
+                      :href="tx.paymentLink"
+                      target="_blank"
+                      class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 text-[10px] font-bold transition-colors"
+                      title="Open ING / Bank Payment Link"
+                    >
+                      🔗 Pay
+                    </a>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -542,14 +561,27 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1">Category</label>
               <select v-model="newTx.category" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
-                <option value="Moving Service">Moving Service</option>
-                <option value="International Move">International Move</option>
+                <option value="Moving Service">Moving Service (Income)</option>
+                <option value="International Move">International Move (Income)</option>
+                <option value="Van Rental">Van / Truck Rental</option>
                 <option value="Fuel">Fuel / Diesel</option>
-                <option value="Salaries">Salaries & Payroll</option>
-                <option value="Tolls">Highway Tolls</option>
-                <option value="Inventory">Boxes & Materials</option>
+                <option value="Boxes & Packing Materials">Boxes & Packing Materials</option>
+                <option value="Parking Permit">Parking Permit / Municipality</option>
+                <option value="Moving Lift Rental">External Moving Lift Rental</option>
+                <option value="Salaries">Salaries & Crew Wages</option>
+                <option value="Tolls">Highway Tolls & Parking</option>
+                <option value="Vehicle Maintenance">Vehicle Maintenance & APK</option>
+                <option value="Insurance">Insurance</option>
+                <option value="Office & Admin">Office & Admin</option>
+                <option value="Subcontractor">Subcontractor</option>
+                <option value="Custom">Custom Category...</option>
               </select>
             </div>
+          </div>
+
+          <div v-if="newTx.category === 'Custom'">
+            <label class="block font-bold text-slate-700 mb-1">Custom Category Name</label>
+            <input v-model="newTx.customCategory" placeholder="e.g. Storage Unit / Equipment Repair" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900" />
           </div>
 
           <div>
@@ -570,18 +602,61 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1">Payment Method</label>
               <select v-model="newTx.method" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
-                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Bank Transfer">Bank Transfer (ING)</option>
+                <option value="ING Betaalverzoek">ING Betaalverzoek</option>
                 <option value="iDEAL / Tikkie">iDEAL / Tikkie</option>
                 <option value="Card">Company Card</option>
                 <option value="Cash">Cash</option>
               </select>
             </div>
           </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">ING / Bank Payment Link (Optional)</label>
+            <input v-model="newTx.paymentLink" type="url" placeholder="https://betaalverzoek.ing.nl/..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900" />
+          </div>
+
+          <!-- Upload Receipt / Invoice Photo or PDF -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-dashed border-slate-300 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">📷 Attach Receipt / Invoice (Photo or PDF)</span>
+              <span v-if="isUploadingDoc" class="text-[10px] font-bold text-blue-600">Uploading...</span>
+              <span v-else-if="newTx.docName" class="text-[10px] font-bold text-emerald-600 truncate max-w-[160px]">✓ {{ newTx.docName }}</span>
+            </div>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              capture="environment"
+              @change="handleTxDocUpload"
+              class="w-full text-[11px] text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-700 cursor-pointer"
+            />
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button @click="showAddTxModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">Cancel</button>
-          <button @click="saveNewTransaction" class="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Save Entry</button>
+          <button @click="saveNewTransaction" :disabled="isUploadingDoc" class="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">Save Entry</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Document / Receipt Viewer Modal -->
+    <div v-if="previewDocTx" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+      <div class="bg-white rounded-3xl p-5 max-w-2xl w-full border border-slate-200 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-black text-slate-900">📎 {{ previewDocTx.docName || previewDocTx.ref }}</h3>
+            <p class="text-[11px] text-slate-500">{{ previewDocTx.customer }} • {{ previewDocTx.amount }} • {{ previewDocTx.date }}</p>
+          </div>
+          <button @click="previewDocTx = null" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+        </div>
+        <div class="max-h-[70vh] overflow-auto rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2">
+          <iframe v-if="previewDocTx.docUrl?.includes('application/pdf') || previewDocTx.docUrl?.endsWith('.pdf')" :src="previewDocTx.docUrl" class="w-full h-[60vh] rounded-xl"></iframe>
+          <img v-else :src="previewDocTx.docUrl" :alt="previewDocTx.docName" class="max-h-[65vh] object-contain rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <a :href="previewDocTx.docUrl" :download="previewDocTx.docName || `${previewDocTx.ref}`" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl">Download File</a>
+          <button @click="previewDocTx = null" class="px-4 py-2 border border-slate-200 text-xs font-bold rounded-xl text-slate-700 cursor-pointer">Close</button>
         </div>
       </div>
     </div>
@@ -646,10 +721,11 @@ const props = defineProps({
   totalRevenue: { type: Number, default: 0 },
   totalExpenses: { type: Number, default: 0 },
   netProfit: { type: Number, default: 0 },
-  profitMargin: { type: Number, default: 0 }
+  profitMargin: { type: Number, default: 0 },
+  quickAction: { type: String, default: '' }
 })
 
-const emit = defineEmits(['select-job'])
+const emit = defineEmits(['select-job', 'clear-quick-action'])
 
 const txSectionRef = ref(null)
 const activeTxTab = ref('All Transactions')
@@ -665,6 +741,8 @@ const selectedFinancePeriod = ref('ytd')
 const showAddTxModal = ref(false)
 const showBackfillModal = ref(false)
 const backfillRawText = ref('')
+const previewDocTx = ref(null)
+const isUploadingDoc = ref(false)
 
 const newTx = ref({
   type: 'Income',
@@ -672,8 +750,48 @@ const newTx = ref({
   customer: '',
   desc: '',
   amount: '',
-  method: 'Bank Transfer'
+  method: 'Bank Transfer',
+  paymentLink: '',
+  docUrl: '',
+  docName: ''
 })
+
+watch(() => props.quickAction, (act) => {
+  if (act === 'add-expense') {
+    newTx.value = { type: 'Expense', category: 'Fuel', customer: '', desc: '', amount: '', method: 'Bank Transfer', paymentLink: '', docUrl: '', docName: '' }
+    showAddTxModal.value = true
+    emit('clear-quick-action')
+  } else if (act === 'create-invoice') {
+    newTx.value = { type: 'Income', category: 'Moving Service', customer: '', desc: 'MoveIt Professional Relocation', amount: '', method: 'ING Betaalverzoek', paymentLink: '', docUrl: '', docName: '' }
+    showAddTxModal.value = true
+    emit('clear-quick-action')
+  }
+}, { immediate: true })
+
+const handleTxDocUpload = async (e) => {
+  const file = e.target.files?.[0]
+  if (!file) return
+  isUploadingDoc.value = true
+  newTx.value.docName = file.name
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await $fetch('/api/upload', { method: 'POST', body: formData })
+    if (res?.url) {
+      newTx.value.docUrl = res.url
+      isUploadingDoc.value = false
+      return
+    }
+  } catch {
+    // Fallback to local data URL when offline/dev
+  }
+  const reader = new FileReader()
+  reader.onload = (ev) => {
+    newTx.value.docUrl = String(ev.target?.result || '')
+    isUploadingDoc.value = false
+  }
+  reader.readAsDataURL(file)
+}
 
 const openCreateInvoiceModal = () => {
   newTx.value = {
@@ -936,12 +1054,15 @@ const saveNewTransaction = async () => {
     date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
     type: newTx.value.type,
     ref: `${prefix}${num}`,
-    desc: newTx.value.desc || newTx.value.category,
+    desc: newTx.value.desc || (newTx.value.category === 'Custom' ? newTx.value.customCategory : newTx.value.category),
     customer: newTx.value.customer,
-    category: newTx.value.category,
+    category: newTx.value.category === 'Custom' ? (newTx.value.customCategory || 'Other') : newTx.value.category,
     amount: `€${Number(newTx.value.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
     status: 'Paid',
-    method: newTx.value.method
+    method: newTx.value.method,
+    paymentLink: newTx.value.paymentLink || '',
+    docUrl: newTx.value.docUrl || '',
+    docName: newTx.value.docName || ''
   })
   try {
     const updatedSettings = {
@@ -950,14 +1071,14 @@ const saveNewTransaction = async () => {
     }
     await $fetch('/api/admin/settings', {
       method: 'POST',
-      body: updatedSettings
+      body: { settings: updatedSettings }
     })
     companySettings.value = updatedSettings
   } catch (err) {
     console.warn('Could not persist transaction to settings:', err)
   }
   showAddTxModal.value = false
-  newTx.value = { type: 'Income', category: 'Moving Service', customer: '', desc: '', amount: '', method: 'Bank Transfer' }
+  newTx.value = { type: 'Income', category: 'Moving Service', customer: '', desc: '', amount: '', method: 'Bank Transfer', paymentLink: '', docUrl: '', docName: '' }
 }
 
 watch(() => companySettings.value?.manualTransactions, (saved) => {

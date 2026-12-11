@@ -26,6 +26,10 @@ export default defineNuxtConfig({
     }
   },
   css: ['~/assets/css/main.css'],
+  routeRules: {
+    '/admin/**': { ssr: false },
+    '/nl/admin/**': { ssr: false }
+  },
   modules: [
     '@nuxtjs/tailwindcss',
     '@vueuse/nuxt',

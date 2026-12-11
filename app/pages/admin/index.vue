@@ -10,6 +10,7 @@
       @close="isSidebarOpen = false"
       @toggle-collapse="isSidebarCollapsed = !isSidebarCollapsed"
       @select-view="handleViewSelect"
+      @quick-action="handleQuickAction"
     />
 
     <!-- 2. Main Content Area -->
@@ -113,6 +114,8 @@
             :total-expenses="totalExpenses"
             :net-profit="netProfit"
             :profit-margin="profitMargin"
+            :quick-action="pendingQuickAction"
+            @clear-quick-action="pendingQuickAction = ''"
             @select-job="openMoveDetail"
           />
 
@@ -347,12 +350,25 @@ const openMoveDetail = (job) => {
 }
 
 const settingsViewRef = ref(null)
+const pendingQuickAction = ref('')
+
+const handleQuickAction = ({ view, action }) => {
+  previousView.value = currentView.value
+  currentView.value = view
+  if (action === 'add-expense' || action === 'create-invoice') {
+    pendingQuickAction.value = action
+  } else {
+    showNewModal.value = true
+  }
+}
 
 const handlePrimaryAction = () => {
   if (currentView.value === 'settings') {
     if (settingsViewRef.value && typeof settingsViewRef.value.saveAllSettings === 'function') {
       settingsViewRef.value.saveAllSettings()
     }
+  } else if (currentView.value === 'financials') {
+    pendingQuickAction.value = 'add-expense'
   } else {
     showNewModal.value = true
   }

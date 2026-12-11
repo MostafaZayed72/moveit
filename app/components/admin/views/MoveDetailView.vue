@@ -262,6 +262,41 @@
                 + Upload Photos Manually
               </button>
             </div>
+
+            <!-- Move Volume (m³) Estimator & Override right next to Photos -->
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-700">📦 Move Volume (m³)</span>
+                <span class="font-black text-[#DC2626]">{{ volumeDraft || '0' }} m³</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input
+                  v-model.number="volumeDraft"
+                  type="number"
+                  min="1"
+                  max="200"
+                  placeholder="m³"
+                  class="w-16 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-black text-slate-900 text-center"
+                />
+                <button
+                  v-for="preset in [5, 10, 15, 20, 30]"
+                  :key="preset"
+                  @click="saveVolumeM3(preset)"
+                  :class="[
+                    'px-1.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors',
+                    Number(volumeDraft) === preset ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  ]"
+                >
+                  {{ preset }}
+                </button>
+                <button
+                  @click="saveVolumeM3(volumeDraft)"
+                  class="ml-auto px-2 py-1 bg-[#DC2626] hover:bg-red-700 text-white text-[10px] font-bold rounded-lg cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Right Column: Live Interactive GPS Route & Real Route Map -->
@@ -511,22 +546,45 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100 space-y-1.5">
-            <p class="text-xs font-bold text-slate-700">Job Costs</p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Job Costs</p>
+              <span class="text-[11px] font-bold text-rose-600">- €{{ totalJobCosts.toLocaleString() }}</span>
+            </div>
             <div class="flex justify-between text-xs text-slate-500">
               <span>Labor</span>
               <span class="font-semibold text-slate-700">- €{{ laborCost.toLocaleString() }}</span>
+            </div>
+            <div v-if="vanRentalCost > 0" class="flex justify-between text-xs text-slate-500">
+              <span>Van / Truck Rental</span>
+              <span class="font-semibold text-slate-700">- €{{ vanRentalCost.toLocaleString() }}</span>
             </div>
             <div class="flex justify-between text-xs text-slate-500">
               <span>Fuel</span>
               <span class="font-semibold text-slate-700">- €{{ fuelCost.toLocaleString() }}</span>
             </div>
+            <div v-if="packingMaterialsCost > 0" class="flex justify-between text-xs text-slate-500">
+              <span>Boxes & Packing</span>
+              <span class="font-semibold text-slate-700">- €{{ packingMaterialsCost.toLocaleString() }}</span>
+            </div>
+            <div v-if="parkingPermitCost > 0" class="flex justify-between text-xs text-slate-500">
+              <span>Parking Permit</span>
+              <span class="font-semibold text-slate-700">- €{{ parkingPermitCost.toLocaleString() }}</span>
+            </div>
+            <div v-if="liftRentalCost > 0" class="flex justify-between text-xs text-slate-500">
+              <span>Moving Lift Rental</span>
+              <span class="font-semibold text-slate-700">- €{{ liftRentalCost.toLocaleString() }}</span>
+            </div>
             <div class="flex justify-between text-xs text-slate-500">
               <span>Tolls</span>
               <span class="font-semibold text-slate-700">- €{{ tollsCost.toLocaleString() }}</span>
             </div>
-            <div class="flex justify-between text-xs text-slate-500">
+            <div v-if="otherCost > 0" class="flex justify-between text-xs text-slate-500">
               <span>Other</span>
               <span class="font-semibold text-slate-700">- €{{ otherCost.toLocaleString() }}</span>
+            </div>
+            <div v-for="(ci, cIdx) in customCostItems" :key="cIdx" class="flex justify-between text-xs text-slate-500">
+              <span>{{ ci.label || 'Custom Cost' }}</span>
+              <span class="font-semibold text-slate-700">- €{{ Number(ci.amount || 0).toLocaleString() }}</span>
             </div>
           </div>
 
@@ -750,19 +808,30 @@
           </div>
         </div>
 
-        <!-- Verified Feedback & NPS Rating (Phase 3) -->
-        <div class="p-4 bg-amber-50/60 rounded-2xl border border-amber-200/80 text-xs space-y-2">
+        <!-- Verified Feedback & NPS Rating (Only when customer actually submitted a review) -->
+        <div v-if="activeJob.raw?.form_data?.customer_review" class="p-4 bg-amber-50/60 rounded-2xl border border-amber-200/80 text-xs space-y-2">
           <div class="flex items-center justify-between">
             <span class="font-bold text-amber-900 flex items-center gap-1">
               <span>⭐ Verified Customer Review</span>
             </span>
-            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-black text-[10px]">5.0 / 5.0 ★</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-black text-[10px]">
+              {{ activeJob.raw.form_data.customer_review.rating || '5.0' }} / 5.0 ★
+            </span>
           </div>
-          <p class="text-slate-700 italic">"Punctual, friendly movers. The team wrapped all furniture and took great care with the stairs!"</p>
+          <p class="text-slate-700 italic">"{{ activeJob.raw.form_data.customer_review.comment }}"</p>
           <div class="flex items-center justify-between pt-1 border-t border-amber-200/50 text-[11px] text-amber-900">
             <span>Google Review Status: <strong>Verified</strong></span>
             <button @click="openAutomationModal('review_request')" class="text-red-600 font-bold hover:underline cursor-pointer">Re-send Review Request ↗</button>
           </div>
+        </div>
+        <div v-else class="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs flex items-center justify-between">
+          <div>
+            <p class="font-bold text-slate-700">⭐ Customer Review</p>
+            <p class="text-[11px] text-slate-400">No review submitted or recorded yet for this move.</p>
+          </div>
+          <button @click="openAutomationModal('review_request')" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold text-red-600 cursor-pointer">
+            Send Review Request ↗
+          </button>
         </div>
 
         <div class="p-4 bg-red-50/60 rounded-2xl border border-red-100 text-xs text-slate-700">
@@ -783,7 +852,16 @@
         <div class="space-y-3 text-xs">
           <div>
             <span class="text-slate-400 font-medium">Full Address:</span>
-            <p class="font-bold text-slate-900 mt-0.5">{{ activeJob.fromFull }}</p>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <p class="font-bold text-slate-900">{{ activeJob.fromFull }}</p>
+              <a
+                :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeJob.fromFull || 'Maastricht')}`"
+                target="_blank"
+                class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] whitespace-nowrap"
+              >
+                📍 Google Maps ↗
+              </a>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
             <div>
@@ -807,7 +885,16 @@
         <div class="space-y-3 text-xs">
           <div>
             <span class="text-slate-400 font-medium">Full Address:</span>
-            <p class="font-bold text-slate-900 mt-0.5">{{ activeJob.toFull }}</p>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <p class="font-bold text-slate-900">{{ activeJob.toFull }}</p>
+              <a
+                :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeJob.toFull || 'Maastricht')}`"
+                target="_blank"
+                class="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[11px] whitespace-nowrap"
+              >
+                📍 Google Maps ↗
+              </a>
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
             <div>
@@ -914,25 +1001,19 @@
         <div class="space-y-3">
           <label class="block font-bold text-slate-700">Lead Driver</label>
           <select v-model="leadDriver" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
-            <option value="Ahmed (Senior Lead Driver)">Ahmed (Senior Lead Driver)</option>
-            <option value="Sherif Eliwa">Sherif Eliwa</option>
-            <option value="Youssef">Youssef</option>
+            <option v-for="m in availableTeamMembers" :key="'ld-'+m.name" :value="m.name">{{ m.name }} ({{ m.role || 'Mover' }})</option>
           </select>
 
           <label class="block font-bold text-slate-700 pt-2">Assistant Mover</label>
           <select v-model="assistantMover" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
-            <option value="Tomas (Professional Mover)">Tomas (Professional Mover)</option>
-            <option value="Nour">Nour</option>
-            <option value="Karim">Karim</option>
+            <option v-for="m in availableTeamMembers" :key="'am-'+m.name" :value="m.name">{{ m.name }} ({{ m.role || 'Mover' }})</option>
           </select>
         </div>
 
         <div class="space-y-3">
           <label class="block font-bold text-slate-700">Vehicle Assignment</label>
           <select v-model="assignedVehicle" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
-            <option value="Ford Transit 20m³ (SMEK 25)">Ford Transit 20m³ (SMEK 25)</option>
-            <option value="Mercedes Sprinter 15m³ (NL-88-ZZ)">Mercedes Sprinter 15m³ (NL-88-ZZ)</option>
-            <option value="Renault Master 20m³ (AA-12-BB)">Renault Master 20m³ (AA-12-BB)</option>
+            <option v-for="v in availableVehicles" :key="'opv-'+v" :value="v">{{ v }}</option>
           </select>
 
           <div class="pt-4">
@@ -957,29 +1038,55 @@
         </div>
       </div>
 
-      <!-- Add Expense Form -->
-      <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Expense Category</label>
-          <select v-model="newExpenseCategory" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-800">
-            <option value="Labor">Labor Wages</option>
-            <option value="Fuel">Fuel / Diesel</option>
-            <option value="Tolls">Highway Tolls & Parking</option>
-            <option value="Other">Packing Materials & Other</option>
-          </select>
+      <!-- Add Expense Form with Full Categories & Receipt Upload -->
+      <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Expense Category</label>
+            <select v-model="newExpenseCategory" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-800">
+              <option value="Labor">Labor Wages</option>
+              <option value="Van Rental">Van / Truck Rental</option>
+              <option value="Fuel">Fuel / Diesel</option>
+              <option value="Boxes & Packing">Boxes & Packing Materials</option>
+              <option value="Parking Permit">Parking Permit / Municipality</option>
+              <option value="Lift Rental">External Moving Lift Rental</option>
+              <option value="Tolls">Highway Tolls & Parking</option>
+              <option value="Custom">Custom Expense...</option>
+            </select>
+          </div>
+          <div v-if="newExpenseCategory === 'Custom'">
+            <label class="block font-bold text-slate-700 mb-1">Custom Expense Name</label>
+            <input v-model="newExpenseCustomLabel" type="text" placeholder="e.g. Extra Helper / Ferry" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-900" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Amount (€)</label>
+            <input v-model="newExpenseAmount" type="number" placeholder="50" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Description / Notes</label>
+            <input v-model="newExpenseNotes" type="text" placeholder="e.g. Adrem van rental / Shell receipt" class="w-full p-2 bg-white border border-slate-200 rounded-xl text-slate-800" />
+          </div>
         </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Amount (€)</label>
-          <input v-model="newExpenseAmount" type="number" placeholder="50" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900" />
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Description / Notes</label>
-          <input v-model="newExpenseNotes" type="text" placeholder="e.g. Fuel receipt Shell" class="w-full p-2 bg-white border border-slate-200 rounded-xl text-slate-800" />
-        </div>
-        <div>
-          <button @click="addNewExpense" class="w-full py-2 bg-[#DC2626] hover:bg-red-700 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer">
-            + Log Expense
-          </button>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-100 border border-dashed border-slate-300 rounded-xl cursor-pointer font-bold text-slate-700">
+            <span>📷 Attach Receipt / Invoice (Photo or PDF)</span>
+            <input type="file" accept="image/*,.pdf" capture="environment" class="hidden" @change="handleJobExpenseReceiptUpload" />
+            <span v-if="newExpenseReceiptName" class="text-emerald-600 text-[11px]">✓ {{ newExpenseReceiptName }}</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="loggedJobExpenses.some(e => e.receiptUrl)"
+              @click="downloadAllJobReceipts"
+              type="button"
+              class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-xs cursor-pointer"
+            >
+              📥 Download All Receipts ({{ loggedJobExpenses.filter(e => e.receiptUrl).length }})
+            </button>
+            <button @click="addNewExpense" class="px-5 py-2 bg-[#DC2626] hover:bg-red-700 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer">
+              + Log Expense
+            </button>
+          </div>
         </div>
       </div>
 
@@ -989,14 +1096,31 @@
           <tr>
             <th class="p-3">Category</th>
             <th class="p-3">Description</th>
+            <th class="p-3">Receipt</th>
             <th class="p-3 text-right">Amount</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr><td class="p-3 font-bold text-slate-800">Labor</td><td class="p-3 text-slate-500">Mover wages (2 crew members)</td><td class="p-3 text-right font-bold text-rose-600">- €{{ laborCost }}</td></tr>
-          <tr><td class="p-3 font-bold text-slate-800">Fuel</td><td class="p-3 text-slate-500">Transit fuel allocation</td><td class="p-3 text-right font-bold text-rose-600">- €{{ fuelCost }}</td></tr>
-          <tr><td class="p-3 font-bold text-slate-800">Tolls</td><td class="p-3 text-slate-500">Highway & parking fees</td><td class="p-3 text-right font-bold text-rose-600">- €{{ tollsCost }}</td></tr>
-          <tr v-if="otherCost > 0"><td class="p-3 font-bold text-slate-800">Other</td><td class="p-3 text-slate-500">Packing boxes & miscellaneous</td><td class="p-3 text-right font-bold text-rose-600">- €{{ otherCost }}</td></tr>
+          <tr><td class="p-3 font-bold text-slate-800">Labor</td><td class="p-3 text-slate-500">Mover wages ({{ assignedCrewList.length || 2 }} crew members)</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ laborCost }}</td></tr>
+          <tr v-if="vanRentalCost > 0"><td class="p-3 font-bold text-slate-800">Van / Truck Rental</td><td class="p-3 text-slate-500">Vehicle rental allocation</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ vanRentalCost }}</td></tr>
+          <tr><td class="p-3 font-bold text-slate-800">Fuel</td><td class="p-3 text-slate-500">Transit fuel allocation</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ fuelCost }}</td></tr>
+          <tr v-if="packingMaterialsCost > 0"><td class="p-3 font-bold text-slate-800">Boxes & Packing</td><td class="p-3 text-slate-500">Moving boxes, wrap & tape</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ packingMaterialsCost }}</td></tr>
+          <tr v-if="parkingPermitCost > 0"><td class="p-3 font-bold text-slate-800">Parking Permit</td><td class="p-3 text-slate-500">Municipality parking reservation</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ parkingPermitCost }}</td></tr>
+          <tr v-if="liftRentalCost > 0"><td class="p-3 font-bold text-slate-800">Moving Lift Rental</td><td class="p-3 text-slate-500">External ladder lift</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ liftRentalCost }}</td></tr>
+          <tr><td class="p-3 font-bold text-slate-800">Tolls</td><td class="p-3 text-slate-500">Highway & parking fees</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ tollsCost }}</td></tr>
+          <tr v-if="otherCost > 0"><td class="p-3 font-bold text-slate-800">Other</td><td class="p-3 text-slate-500">Miscellaneous job costs</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ otherCost }}</td></tr>
+          <tr v-for="(ci, cIdx) in customCostItems" :key="'ci-'+cIdx"><td class="p-3 font-bold text-slate-800">{{ ci.label || 'Custom' }}</td><td class="p-3 text-slate-500">Custom direct job cost</td><td class="p-3 text-slate-400">—</td><td class="p-3 text-right font-bold text-rose-600">- €{{ ci.amount }}</td></tr>
+          <tr v-for="(entry, eIdx) in loggedJobExpenses" :key="'le-'+eIdx" class="bg-amber-50/30">
+            <td class="p-3 font-bold text-slate-900">{{ entry.category }} <span class="text-[10px] text-slate-400 font-normal">({{ entry.date }})</span></td>
+            <td class="p-3 text-slate-600">{{ entry.notes || 'Logged receipt' }}</td>
+            <td class="p-3">
+              <a v-if="entry.receiptUrl" :href="entry.receiptUrl" :download="entry.receiptName || 'receipt'" target="_blank" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-[10px] hover:bg-blue-600 hover:text-white">
+                📎 {{ entry.receiptName || 'Receipt' }}
+              </a>
+              <span v-else class="text-slate-400">—</span>
+            </td>
+            <td class="p-3 text-right font-bold text-slate-600 text-[11px]">Included above (€{{ entry.amount }})</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -1008,7 +1132,19 @@
           <h2 class="text-base font-black text-slate-900 tracking-tight font-sans">Payment & Official Tax Invoicing</h2>
           <p class="text-xs text-slate-400">Invoice: INV-2026-{{ activeJob.ref || '1101' }} • 21% Dutch BTW Compliant</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            @click="openEditInvoiceModal"
+            class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+          >
+            <span>✎ Customize & Edit Invoice</span>
+          </button>
+          <button
+            @click="openAutomationModal('invoice_reminder')"
+            class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+          >
+            <span>✉️ Send to Customer</span>
+          </button>
           <button
             @click="downloadInvoicePDF"
             class="px-3.5 py-2 bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
@@ -1049,12 +1185,23 @@
           </div>
         </div>
 
-        <div class="pt-2">
-          <label class="block font-bold text-slate-700 mb-1">Add Internal Operations Note</label>
+        <div class="pt-2 space-y-3">
+          <label class="block font-bold text-slate-700">Add Internal Operations Note</label>
           <textarea v-model="internalNote" rows="3" placeholder="Type instructions for movers or coordinator..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:border-red-500"></textarea>
-          <button @click="saveNoteAlert" class="mt-2 px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl transition-colors cursor-pointer">
+          <button @click="saveNoteAlert" class="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl transition-colors cursor-pointer">
             Save Note
           </button>
+
+          <div v-if="savedInternalNotes.length > 0" class="pt-3 border-t border-slate-100 space-y-2">
+            <p class="font-bold text-slate-700">Saved Internal Notes ({{ savedInternalNotes.length }})</p>
+            <div v-for="(n, idx) in savedInternalNotes" :key="idx" class="p-3 bg-amber-50/60 border border-amber-200/80 rounded-xl space-y-1">
+              <div class="flex items-center justify-between text-[10px] text-amber-800 font-bold">
+                <span>{{ n.author || 'Admin' }}</span>
+                <span>{{ n.createdAt }}</span>
+              </div>
+              <p class="text-slate-800 whitespace-pre-wrap">{{ n.text }}</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1304,23 +1451,29 @@
       <!-- 1. Document Header & Company Branding -->
       <div class="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-5">
         <div class="space-y-1.5">
-          <div class="flex items-center gap-2.5">
+          <img
+            v-if="companySettings?.company?.logoUrl"
+            :src="companySettings.company.logoUrl"
+            alt="MoveIt Logo"
+            class="h-10 object-contain"
+          />
+          <div v-else class="flex items-center gap-2.5">
             <span class="w-8 h-8 rounded-lg bg-[#DC2626] text-white font-black text-sm flex items-center justify-center shadow-xs">m</span>
             <div class="flex items-baseline">
               <span class="text-2xl font-black text-slate-900 tracking-tight">move</span>
               <span class="text-2xl font-black text-[#DC2626]">-it</span>
             </div>
           </div>
-          <p class="text-[11px] font-black text-slate-900 uppercase tracking-widest">Premium Moving & Logistics Maastricht</p>
-          <p class="text-[11px] text-slate-500 max-w-sm leading-relaxed">Official corporate & residential relocation services across the Netherlands, Belgium, Germany & Western Europe.</p>
+          <p class="text-[11px] font-black text-slate-900 uppercase tracking-widest">Premium Relocation & Logistics Services</p>
+          <p class="text-[11px] text-slate-500 max-w-sm leading-relaxed">People. Places. New Beginnings. Official residential & corporate moving services across the Netherlands & Europe.</p>
         </div>
 
         <div class="text-left sm:text-right text-[11px] text-slate-500 space-y-1">
-          <p class="font-black text-slate-900 text-xs">MoveIt Maastricht B.V.</p>
-          <p>Oranjeplein 35D, 6224 KV Maastricht</p>
-          <p>Email: <span class="text-slate-900 font-semibold">info@moveitmaastricht.nl</span></p>
-          <p>Phone / WhatsApp: <span class="text-slate-900 font-semibold">+31 6 21713503</span></p>
-          <p class="text-[10px] text-slate-400 font-mono">KvK: 84920194 • BTW / VAT: NL863412345B01</p>
+          <p class="font-black text-slate-900 text-xs">{{ companySettings?.company?.legalType || companySettings?.company?.name || 'Moveit Maastricht' }}</p>
+          <p>{{ companySettings?.company?.address || 'Dokter van Kleefstraat 46C, 6217 JK Maastricht, Nederland' }}</p>
+          <p>E-mail: <span class="text-slate-900 font-semibold">{{ companySettings?.company?.email || 'info@moveitmaastricht.nl' }}</span></p>
+          <p>Tel / WhatsApp: <span class="text-slate-900 font-semibold">{{ companySettings?.company?.phone || '+31 6 8409 4271' }}</span></p>
+          <p class="text-[10px] text-slate-400 font-mono">KVK: {{ companySettings?.company?.kvk || '95153632' }} • BTW: {{ companySettings?.company?.btw || 'NL005133757B76' }}</p>
         </div>
       </div>
 
@@ -1486,7 +1639,7 @@
 
       <!-- 7. Legal Footer -->
       <div class="pt-2 border-t border-slate-100 text-center text-[10px] text-slate-400">
-        <p>MoveIt Maastricht B.V. • Oranjeplein 35D, 6224 KV Maastricht • Tel: +31 6 21713503 • info@moveitmaastricht.nl • www.moveitmaastricht.nl • Page 1 of 1</p>
+        <p>Moveit Maastricht • Dokter van Kleefstraat 46C, 6217 JK Maastricht • Tel: +31 6 8409 4271 • info@moveitmaastricht.nl • moveitmaastricht.nl</p>
       </div>
     </div>
 
@@ -1506,6 +1659,34 @@
         </div>
 
         <div class="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-red-50/70 p-3 rounded-2xl border border-red-100">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Official Factuur Type</label>
+              <select v-model="invoiceDraft.invoiceType" @change="applyInvoiceTypePreset" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-bold">
+                <option value="deposit_30">Aanbetaling 30% (Deposit Invoice)</option>
+                <option value="balance_70">Restbetaling 70% (Final Balance)</option>
+                <option value="extra_work">Meerwerk (Additional Work)</option>
+                <option value="full">Volledige Factuur (100% Full)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Verhuisdatum (Moving Date)</label>
+              <input v-model="invoiceDraft.movingDate" type="text" placeholder="e.g. 28 nov 2026" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-semibold" />
+            </div>
+            <div v-if="invoiceDraft.invoiceType === 'deposit_30' || invoiceDraft.invoiceType === 'full'" class="sm:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">ING-betaalverzoek Link (Optional)</label>
+              <input v-model="invoiceDraft.paymentLink" type="url" placeholder="https://betaalverzoek.ing.nl/..." class="w-full p-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+            <div v-if="invoiceDraft.invoiceType === 'balance_70'">
+              <label class="block font-bold text-slate-700 mb-1">Deposit Invoice Ref</label>
+              <input v-model="invoiceDraft.depositInvRef" type="text" placeholder="INV-26-1128-01" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-semibold" />
+            </div>
+            <div v-if="invoiceDraft.invoiceType === 'balance_70' || invoiceDraft.invoiceType === 'extra_work'">
+              <label class="block font-bold text-slate-700 mb-1">Original Total (Incl. BTW) (€)</label>
+              <input v-model.number="invoiceDraft.originalTotalIncl" type="number" step="0.01" class="w-full p-2 bg-white border border-slate-300 rounded-xl font-bold" />
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Invoice Number</label>
@@ -1584,7 +1765,7 @@
       class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
       @click.self="showEditFinancialsModal = false"
     >
-      <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 class="text-base font-black text-slate-900">Edit Revenue & Job Costs</h3>
@@ -1621,26 +1802,61 @@
                   ∑ From Crew Rates
                 </button>
               </div>
-              <input v-model.number="financialsDraft.labor" type="number" min="0" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+              <input v-model.number="financialsDraft.labor" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
             </div>
             <div>
-              <label class="block font-bold text-slate-700 mb-1">Fuel Cost (€)</label>
-              <input v-model.number="financialsDraft.fuel" type="number" min="0" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+              <label class="block font-bold text-slate-700 mb-1">Van / Truck Rental (€)</label>
+              <input v-model.number="financialsDraft.vanRental" type="number" min="0" placeholder="e.g. Adrem van rental" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
             </div>
             <div>
-              <label class="block font-bold text-slate-700 mb-1">Tolls (€)</label>
-              <input v-model.number="financialsDraft.tolls" type="number" min="0" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+              <label class="block font-bold text-slate-700 mb-1">Fuel / Diesel (€)</label>
+              <input v-model.number="financialsDraft.fuel" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Boxes & Packing Materials (€)</label>
+              <input v-model.number="financialsDraft.packingMaterials" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Parking Permit (€)</label>
+              <input v-model.number="financialsDraft.parkingPermit" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Moving Lift Rental (€)</label>
+              <input v-model.number="financialsDraft.liftRental" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Highway Tolls (€)</label>
+              <input v-model.number="financialsDraft.tolls" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Other Costs (€)</label>
-              <input v-model.number="financialsDraft.other" type="number" min="0" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+              <input v-model.number="financialsDraft.other" type="number" min="0" class="w-full p-2 border border-slate-300 rounded-xl font-bold focus:border-red-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Dynamic Custom Cost Lines -->
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">Custom Expense Lines</span>
+              <button
+                type="button"
+                @click="financialsDraft.customItems.push({ label: '', amount: 0 })"
+                class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
+              >
+                + Add Custom Cost
+              </button>
+            </div>
+            <div v-for="(item, idx) in financialsDraft.customItems" :key="idx" class="flex items-center gap-2">
+              <input v-model="item.label" type="text" placeholder="Expense name (e.g. Ferry / Extra Helper)" class="flex-1 p-2 border border-slate-300 rounded-xl font-semibold" />
+              <input v-model.number="item.amount" type="number" min="0" placeholder="€" class="w-24 p-2 border border-slate-300 rounded-xl font-bold" />
+              <button type="button" @click="financialsDraft.customItems.splice(idx, 1)" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold cursor-pointer">✕</button>
             </div>
           </div>
 
           <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between">
             <span class="font-bold text-emerald-900">Net Job Contribution</span>
             <span class="font-black text-emerald-700 text-sm">
-              €{{ Math.max(0, Number(financialsDraft.revenue || 0) - (Number(financialsDraft.labor || 0) + Number(financialsDraft.fuel || 0) + Number(financialsDraft.tolls || 0) + Number(financialsDraft.other || 0))).toLocaleString() }}
+              €{{ draftNetContribution.toLocaleString() }}
             </span>
           </div>
         </div>
@@ -1742,7 +1958,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { MOVEIT_LOGO_BASE64 } from '~/utils/pdfBranding'
+import { MOVEIT_LOGO_BASE64, generateMoveItQuotationPDF, generateMoveItInvoicePDF } from '~/utils/pdfBranding'
 
 const { companySettings, fetchCompanySettings } = useAdminData()
 onMounted(() => {
@@ -1957,33 +2173,90 @@ const showEditFinancialsModal = ref(false)
 const financialsDraft = ref({
   revenue: 450,
   labor: 68,
+  vanRental: 0,
   fuel: 36,
+  packingMaterials: 0,
+  parkingPermit: 0,
+  liftRental: 0,
   tolls: 32,
-  other: 0
+  other: 0,
+  customItems: []
+})
+
+const draftNetContribution = computed(() => {
+  const d = financialsDraft.value
+  const customSum = (d.customItems || []).reduce((s, i) => s + Number(i?.amount || 0), 0)
+  const costs = Number(d.labor || 0) + Number(d.vanRental || 0) + Number(d.fuel || 0) + Number(d.packingMaterials || 0) + Number(d.parkingPermit || 0) + Number(d.liftRental || 0) + Number(d.tolls || 0) + Number(d.other || 0) + customSum
+  return Math.max(0, Number(d.revenue || 0) - costs)
 })
 
 const openEditFinancials = () => {
   financialsDraft.value = {
     revenue: revenueExVat.value,
     labor: laborCost.value,
+    vanRental: vanRentalCost.value,
     fuel: fuelCost.value,
+    packingMaterials: packingMaterialsCost.value,
+    parkingPermit: parkingPermitCost.value,
+    liftRental: liftRentalCost.value,
     tolls: tollsCost.value,
-    other: otherCost.value
+    other: otherCost.value,
+    customItems: customCostItems.value.map(i => ({ ...i }))
   }
   showEditFinancialsModal.value = true
 }
 
+const volumeDraft = ref(Number(activeJob.value?.raw?.form_data?.estimated_volume_m3 || 15))
+watch(() => activeJob.value?.id, () => {
+  volumeDraft.value = Number(activeJob.value?.raw?.form_data?.estimated_volume_m3 || 15)
+})
+
+const saveVolumeM3 = (val) => {
+  const num = Math.max(1, Number(val || 0))
+  volumeDraft.value = num
+  if (activeJob.value?.raw) {
+    activeJob.value.raw.form_data = {
+      ...(activeJob.value.raw.form_data || {}),
+      estimated_volume_m3: num
+    }
+  }
+  if (activeJob.value?.id) {
+    emit('update-status', {
+      id: activeJob.value.id,
+      formData: {
+        ...(activeJob.value.raw?.form_data || {}),
+        estimated_volume_m3: num
+      }
+    })
+  }
+}
+
 const saveFinancials = () => {
+  const cleanCustom = (financialsDraft.value.customItems || [])
+    .filter(i => String(i?.label || '').trim() || Number(i?.amount || 0) > 0)
+    .map(i => ({ label: String(i.label || 'Custom Cost').trim(), amount: Number(i.amount || 0) }))
+  const nextCosts = {
+    labor: Number(financialsDraft.value.labor || 0),
+    vanRental: Number(financialsDraft.value.vanRental || 0),
+    fuel: Number(financialsDraft.value.fuel || 0),
+    packingMaterials: Number(financialsDraft.value.packingMaterials || 0),
+    parkingPermit: Number(financialsDraft.value.parkingPermit || 0),
+    liftRental: Number(financialsDraft.value.liftRental || 0),
+    tolls: Number(financialsDraft.value.tolls || 0),
+    other: Number(financialsDraft.value.other || 0),
+    customItems: cleanCustom
+  }
+  if (activeJob.value?.raw) {
+    activeJob.value.raw.form_data = {
+      ...(activeJob.value.raw.form_data || {}),
+      job_costs: nextCosts
+    }
+  }
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
       estValue: Number(financialsDraft.value.revenue || 0),
-      costs: {
-        labor: Number(financialsDraft.value.labor || 0),
-        fuel: Number(financialsDraft.value.fuel || 0),
-        tolls: Number(financialsDraft.value.tolls || 0),
-        other: Number(financialsDraft.value.other || 0)
-      }
+      costs: nextCosts
     })
   }
   showEditFinancialsModal.value = false
@@ -2051,26 +2324,54 @@ const vatAmount = computed(() => Math.round(revenueExVat.value * 0.21 * 100) / 1
 const totalIncVat = computed(() => Math.round((revenueExVat.value + vatAmount.value) * 100) / 100)
 
 const laborCost = computed(() => {
-  if (activeJob.value.jobCosts?.labor !== undefined) return Number(activeJob.value.jobCosts.labor)
+  const saved = activeJob.value.raw?.form_data?.job_costs?.labor ?? activeJob.value.jobCosts?.labor
+  if (saved !== undefined) return Number(saved)
   return Math.round(revenueExVat.value * 0.15)
 })
 
+const vanRentalCost = computed(() => {
+  return Number(activeJob.value.raw?.form_data?.job_costs?.vanRental ?? activeJob.value.jobCosts?.vanRental ?? 0)
+})
+
 const fuelCost = computed(() => {
-  if (activeJob.value.jobCosts?.fuel !== undefined) return Number(activeJob.value.jobCosts.fuel)
+  const saved = activeJob.value.raw?.form_data?.job_costs?.fuel ?? activeJob.value.jobCosts?.fuel
+  if (saved !== undefined) return Number(saved)
   return Math.round(revenueExVat.value * 0.08)
 })
 
+const packingMaterialsCost = computed(() => {
+  return Number(activeJob.value.raw?.form_data?.job_costs?.packingMaterials ?? activeJob.value.jobCosts?.packingMaterials ?? 0)
+})
+
+const parkingPermitCost = computed(() => {
+  return Number(activeJob.value.raw?.form_data?.job_costs?.parkingPermit ?? activeJob.value.jobCosts?.parkingPermit ?? 0)
+})
+
+const liftRentalCost = computed(() => {
+  return Number(activeJob.value.raw?.form_data?.job_costs?.liftRental ?? activeJob.value.jobCosts?.liftRental ?? 0)
+})
+
 const tollsCost = computed(() => {
-  if (activeJob.value.jobCosts?.tolls !== undefined) return Number(activeJob.value.jobCosts.tolls)
+  const saved = activeJob.value.raw?.form_data?.job_costs?.tolls ?? activeJob.value.jobCosts?.tolls
+  if (saved !== undefined) return Number(saved)
   return 32
 })
 
 const otherCost = computed(() => {
-  if (activeJob.value.jobCosts?.other !== undefined) return Number(activeJob.value.jobCosts.other)
+  const saved = activeJob.value.raw?.form_data?.job_costs?.other ?? activeJob.value.jobCosts?.other
+  if (saved !== undefined) return Number(saved)
   return 0
 })
 
-const totalJobCosts = computed(() => laborCost.value + fuelCost.value + tollsCost.value + otherCost.value)
+const customCostItems = computed(() => {
+  const items = activeJob.value.raw?.form_data?.job_costs?.customItems ?? activeJob.value.jobCosts?.customItems
+  return Array.isArray(items) ? items : []
+})
+
+const totalJobCosts = computed(() => {
+  const customSum = customCostItems.value.reduce((s, i) => s + Number(i?.amount || 0), 0)
+  return laborCost.value + vanRentalCost.value + fuelCost.value + packingMaterialsCost.value + parkingPermitCost.value + liftRentalCost.value + tollsCost.value + otherCost.value + customSum
+})
 const jobContribution = computed(() => Math.max(0, revenueExVat.value - totalJobCosts.value))
 const jobContributionPercent = computed(() => revenueExVat.value > 0 ? Math.round((jobContribution.value / revenueExVat.value) * 100) : 75)
 
@@ -2174,17 +2475,19 @@ const formatDriveDuration = (mins) => {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
+const localGeoCache = new Map()
 const geocodeAddress = async (addr) => {
   if (!addr) return null
+  const key = String(addr).trim().toLowerCase()
+  if (localGeoCache.has(key)) return localGeoCache.get(key)
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`
-    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } })
-    const data = await res.json()
-    if (Array.isArray(data) && data[0]) {
-      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) }
-    }
-  } catch (e) {}
-  return null
+    const res = await $fetch(`/api/geocode?q=${encodeURIComponent(addr)}`)
+    const coord = res?.coord || null
+    localGeoCache.set(key, coord)
+    return coord
+  } catch {
+    return null
+  }
 }
 
 const fetchOsrmRoute = async (coords) => {
@@ -2656,6 +2959,12 @@ const saveTimelineSchedule = () => {
   if (!customSchedule.value.arrived) {
     recomputeScheduleFromDropdowns()
   }
+  if (activeJob.value?.raw) {
+    activeJob.value.raw.form_data = {
+      ...(activeJob.value.raw.form_data || {}),
+      custom_schedule: { ...customSchedule.value }
+    }
+  }
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
@@ -2668,12 +2977,17 @@ const saveTimelineSchedule = () => {
 // --- Edit & Customize Invoice Modal State ---
 const showEditInvoiceModal = ref(false)
 const invoiceDraft = ref({
+  invoiceType: 'deposit_30',
   invNumber: '',
   date: '',
+  movingDate: '',
   vatRate: 21,
   customer: '',
   email: '',
   address: '',
+  paymentLink: '',
+  depositInvRef: '',
+  originalTotalIncl: 0,
   items: [],
   notes: ''
 })
@@ -2690,23 +3004,49 @@ const invoiceDraftTotal = computed(() => {
   return Math.round((invoiceDraftSubtotal.value + invoiceDraftVat.value) * 100) / 100
 })
 
+const applyInvoiceTypePreset = () => {
+  const job = activeJob.value
+  const exVatFull = Number(revenueExVat.value || 450)
+  const route = (job.route || 'Maastricht naar Bestemming').replace('→', 'naar')
+  const t = invoiceDraft.value.invoiceType
+  if (t === 'deposit_30') {
+    invoiceDraft.value.items = [
+      { description: `Aanbetaling 30% - Verhuizing ${route}`, category: 'Volgens offerte', netAmount: Math.round(exVatFull * 0.30 * 100) / 100 }
+    ]
+  } else if (t === 'balance_70') {
+    invoiceDraft.value.items = [
+      { description: `Restbetaling 70% - Verhuizing ${route}`, category: 'Volgens offerte', netAmount: Math.round(exVatFull * 0.70 * 100) / 100 }
+    ]
+  } else if (t === 'extra_work') {
+    invoiceDraft.value.items = [
+      { description: `Meerwerk / Aanvullende werkzaamheden (${route})`, category: 'Meerwerk', netAmount: 100 }
+    ]
+  } else {
+    invoiceDraft.value.items = [
+      { description: `Verhuizing ${route} (${job.package || 'Standard'})`, category: 'Volgens offerte', netAmount: Math.round(exVatFull * 100) / 100 }
+    ]
+  }
+}
+
 const openEditInvoiceModal = () => {
   const job = activeJob.value
-  const exVat = revenueExVat.value
+  const cleanRef = String(job.ref || '1101').replace(/[^0-9A-Za-z-]/g, '')
   invoiceDraft.value = {
-    invNumber: `INV-2026-${job.ref || '1101'}`,
-    date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    invoiceType: 'deposit_30',
+    invNumber: `INV-26-${cleanRef}`,
+    date: new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }),
+    movingDate: job.movingDate || '',
     vatRate: 21,
-    customer: job.customer || 'Valued Client',
+    customer: job.customer || 'Client',
     email: job.raw?.form_data?.email || job.email || '',
     address: job.fromFull || 'Maastricht, NL',
-    items: [
-      { description: `Moving Execution & Labor Crew (${job.package || 'Standard'})`, category: 'Relocation Service', netAmount: Math.round(exVat * 0.75 * 100) / 100 },
-      { description: `Route Transit & Fuel (${routeMetrics.value.distanceKm} km)`, category: 'Transport', netAmount: Math.round(exVat * 0.15 * 100) / 100 },
-      { description: 'Protective Equipment & Cargo Insurance', category: 'Materials & Cover', netAmount: Math.round(exVat * 0.10 * 100) / 100 }
-    ],
-    notes: 'Payment due within 14 days via IBAN NL44 RABO 0123 4567 89 (MoveIt Maastricht B.V.).'
+    paymentLink: job.raw?.form_data?.payment_link || '',
+    depositInvRef: `INV-26-${cleanRef}-01`,
+    originalTotalIncl: Number(totalIncVat.value || 0),
+    items: [],
+    notes: ''
   }
+  applyInvoiceTypePreset()
   showEditInvoiceModal.value = true
 }
 
@@ -2715,98 +3055,29 @@ const addInvoiceLineItem = () => {
 }
 
 const generateEditedInvoicePDF = () => {
-  try {
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-    const redColor = [220, 38, 38]
-    const darkColor = [15, 23, 42]
-    const grayColor = [100, 116, 139]
-    const lightBg = [248, 250, 252]
-
-    doc.setFillColor(...darkColor)
-    doc.rect(0, 0, 210, 6, 'F')
-
-    try {
-      doc.addImage(MOVEIT_LOGO_BASE64, 'PNG', 14, 11, 46, 10.24)
-    } catch (e) {
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(16)
-      doc.setTextColor(...redColor)
-      doc.text('move-it', 14, 20)
+  const job = activeJob.value
+  const ok = generateMoveItInvoicePDF({
+    ...job,
+    invoiceType: invoiceDraft.value.invoiceType,
+    invNumber: invoiceDraft.value.invNumber,
+    quoteRef: `QT-${String(job.ref || '').replace(/[^0-9A-Za-z]/g, '')}`,
+    date: invoiceDraft.value.date,
+    movingDate: invoiceDraft.value.movingDate,
+    vatRate: invoiceDraft.value.vatRate,
+    customer: invoiceDraft.value.customer,
+    address: invoiceDraft.value.address,
+    paymentLink: invoiceDraft.value.paymentLink,
+    depositInvRef: invoiceDraft.value.depositInvRef,
+    originalTotalIncl: invoiceDraft.value.originalTotalIncl,
+    items: invoiceDraft.value.items,
+    notes: invoiceDraft.value.notes
+  })
+  if (ok) {
+    if (paymentStatus.value === 'Not Invoiced') {
+      paymentStatus.value = 'Invoiced'
+      handleFieldChange()
     }
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Premium Moving & Logistics Maastricht B.V.', 14, 26)
-
-    doc.setFontSize(8)
-    doc.text('MoveIt Maastricht B.V.', 196, 16, { align: 'right' })
-    doc.text('Oranjeplein 35D, 6224 KV Maastricht', 196, 20, { align: 'right' })
-    doc.text('Email: info@moveitmaastricht.nl | +31 6 21713503', 196, 24, { align: 'right' })
-    doc.text('KvK: 84920194 • BTW/VAT: NL863412345B01', 196, 28, { align: 'right' })
-
-    doc.setDrawColor(226, 232, 240)
-    doc.line(14, 32, 196, 32)
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(16)
-    doc.setTextColor(...darkColor)
-    doc.text('OFFICIAL TAX INVOICE • FACTUUR', 14, 42)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...grayColor)
-    doc.text(`Invoice Number: ${invoiceDraft.value.invNumber}`, 14, 48)
-    doc.text(`Invoice Date: ${invoiceDraft.value.date}`, 14, 53)
-    doc.text(`Client: ${invoiceDraft.value.customer}`, 14, 58)
-    if (invoiceDraft.value.address) doc.text(`Address: ${invoiceDraft.value.address}`, 14, 63)
-
-    const bodyRows = invoiceDraft.value.items.map((it, idx) => [
-      String(idx + 1),
-      it.description,
-      it.category,
-      `${invoiceDraft.value.vatRate}%`,
-      `€${Number(it.netAmount || 0).toFixed(2)}`
-    ])
-
-    const autoTableFn = autoTable.default || autoTable
-    autoTableFn(doc, {
-      startY: 70,
-      head: [['#', 'Service / Description', 'Category', 'VAT', 'Net Amount']],
-      body: bodyRows,
-      theme: 'grid',
-      headStyles: { fillColor: darkColor, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
-      bodyStyles: { fontSize: 8, textColor: darkColor },
-      columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 4: { halign: 'right', fontStyle: 'bold' } },
-      margin: { left: 14, right: 14 }
-    })
-
-    const finalY = doc.lastAutoTable?.finalY || 140
-    doc.setFillColor(...lightBg)
-    doc.roundedRect(120, finalY + 8, 76, 28, 2, 2, 'FD')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('Subtotal (Excl. VAT):', 124, finalY + 15)
-    doc.text(`€${invoiceDraftSubtotal.value.toFixed(2)}`, 192, finalY + 15, { align: 'right' })
-    doc.text(`VAT (${invoiceDraft.value.vatRate}%):`, 124, finalY + 21)
-    doc.text(`€${invoiceDraftVat.value.toFixed(2)}`, 192, finalY + 21, { align: 'right' })
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.setTextColor(...redColor)
-    doc.text('TOTAL (EUR):', 124, finalY + 30)
-    doc.text(`€${invoiceDraftTotal.value.toFixed(2)}`, 192, finalY + 30, { align: 'right' })
-
-    if (invoiceDraft.value.notes) {
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(7.5)
-      doc.setTextColor(...grayColor)
-      doc.text(doc.splitTextToSize(invoiceDraft.value.notes, 100), 14, finalY + 14)
-    }
-
-    doc.save(`MoveIt_${invoiceDraft.value.invNumber}.pdf`)
     showEditInvoiceModal.value = false
-  } catch (err) {
-    console.error('Error generating custom invoice:', err)
   }
 }
 
@@ -2834,33 +3105,118 @@ const handleFieldChange = () => {
   }
 }
 
+const newExpenseCustomLabel = ref('')
+const newExpenseReceiptUrl = ref('')
+const newExpenseReceiptName = ref('')
+
+const loggedJobExpenses = computed(() => {
+  const list = activeJob.value?.raw?.form_data?.expense_entries
+  return Array.isArray(list) ? list : []
+})
+
+const handleJobExpenseReceiptUpload = async (e) => {
+  const file = e.target.files?.[0]
+  if (!file) return
+  newExpenseReceiptName.value = file.name
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    const res = await $fetch('/api/upload', { method: 'POST', body: fd })
+    if (res?.url) {
+      newExpenseReceiptUrl.value = res.url
+      return
+    }
+  } catch {}
+  const reader = new FileReader()
+  reader.onload = (ev) => {
+    newExpenseReceiptUrl.value = String(ev.target?.result || '')
+  }
+  reader.readAsDataURL(file)
+}
+
+const downloadAllJobReceipts = () => {
+  const withReceipts = loggedJobExpenses.value.filter(e => e.receiptUrl)
+  withReceipts.forEach((entry, idx) => {
+    setTimeout(() => {
+      const a = document.createElement('a')
+      a.href = entry.receiptUrl
+      a.download = `${activeJob.value?.ref || 'JOB'}_${idx + 1}_${entry.receiptName || 'receipt'}`
+      a.target = '_blank'
+      a.click()
+    }, idx * 250)
+  })
+}
+
 const addNewExpense = () => {
   const amt = Number(newExpenseAmount.value)
   if (!amt || isNaN(amt)) return
 
   const cat = newExpenseCategory.value
+  const nextCustomItems = customCostItems.value.map(i => ({ ...i }))
   const newCosts = {
     labor: laborCost.value,
+    vanRental: vanRentalCost.value,
     fuel: fuelCost.value,
+    packingMaterials: packingMaterialsCost.value,
+    parkingPermit: parkingPermitCost.value,
+    liftRental: liftRentalCost.value,
     tolls: tollsCost.value,
-    other: otherCost.value
+    other: otherCost.value,
+    customItems: nextCustomItems
   }
 
+  let displayCat = cat
   if (cat === 'Labor') newCosts.labor += amt
+  else if (cat === 'Van Rental') newCosts.vanRental += amt
   else if (cat === 'Fuel') newCosts.fuel += amt
+  else if (cat === 'Boxes & Packing') newCosts.packingMaterials += amt
+  else if (cat === 'Parking Permit') newCosts.parkingPermit += amt
+  else if (cat === 'Lift Rental') newCosts.liftRental += amt
   else if (cat === 'Tolls') newCosts.tolls += amt
-  else newCosts.other += amt
+  else if (cat === 'Custom') {
+    displayCat = newExpenseCustomLabel.value.trim() || 'Custom Expense'
+    nextCustomItems.push({ label: displayCat, amount: amt })
+  } else {
+    newCosts.other += amt
+  }
+
+  const nextEntries = [
+    {
+      category: displayCat,
+      amount: amt,
+      notes: newExpenseNotes.value,
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      receiptUrl: newExpenseReceiptUrl.value || '',
+      receiptName: newExpenseReceiptName.value || ''
+    },
+    ...loggedJobExpenses.value
+  ]
+
+  if (activeJob.value?.raw) {
+    activeJob.value.raw.form_data = {
+      ...(activeJob.value.raw.form_data || {}),
+      job_costs: newCosts,
+      expense_entries: nextEntries
+    }
+  }
 
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
-      costs: newCosts
+      costs: newCosts,
+      formData: {
+        ...(activeJob.value?.raw?.form_data || {}),
+        job_costs: newCosts,
+        expense_entries: nextEntries
+      }
     })
   }
 
-  alert(`Expense of €${amt} for ${cat} logged and saved to Supabase!`)
   newExpenseAmount.value = ''
   newExpenseNotes.value = ''
+  newExpenseCustomLabel.value = ''
+  newExpenseReceiptUrl.value = ''
+  newExpenseReceiptName.value = ''
 }
 
 const markAsPaid = () => {
@@ -2893,15 +3249,39 @@ const saveOperationsAlert = () => {
   alert(`Operations dispatch saved! Assigned: ${leadDriver.value}, ${assistantMover.value} with ${assignedVehicle.value}`)
 }
 
+const savedInternalNotes = computed(() => {
+  const list = activeJob.value?.raw?.form_data?.internal_notes
+  if (Array.isArray(list)) return list
+  const single = activeJob.value?.raw?.form_data?.notes
+  if (single && String(single).trim()) {
+    return [{ text: String(single), author: 'Coordinator', createdAt: activeJob.value?.dateReceived || 'Saved' }]
+  }
+  return []
+})
+
 const saveNoteAlert = () => {
-  if (!internalNote.value) return
+  const text = internalNote.value.trim()
+  if (!text) return
+  const entry = {
+    text,
+    author: 'Admin',
+    createdAt: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  }
+  const nextList = [entry, ...(Array.isArray(activeJob.value?.raw?.form_data?.internal_notes) ? activeJob.value.raw.form_data.internal_notes : [])]
+  if (activeJob.value?.raw) {
+    activeJob.value.raw.form_data = {
+      ...(activeJob.value.raw.form_data || {}),
+      notes: text,
+      internal_notes: nextList
+    }
+  }
   if (activeJob.value?.id) {
     emit('update-status', {
       id: activeJob.value.id,
-      notes: internalNote.value
+      notes: text,
+      internalNotes: nextList
     })
   }
-  alert('Internal operations note saved to Supabase!')
   internalNote.value = ''
 }
 
@@ -2916,241 +3296,24 @@ const printMoveSummary = () => {
   printQuoteSheet()
 }
 
-const downloadQuotePDF = () => {
+const downloadQuotePDF = async () => {
   try {
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4'
+    const job = activeJob.value
+    const ok = await generateMoveItQuotationPDF({
+      ...job,
+      estValue: totalIncVat.value || job.estValue || job.actual_revenue || job.est_revenue,
+      volumeM3: volumeM3.value || job.raw?.form_data?.estimated_volume_m3,
+      photos: photos.value || job.raw?.form_data?.photos || [],
+      inventory: inventoryItems.value || job.raw?.form_data?.inventory || [],
+      floors: `${pickupFloor.value || 'Ground'} -> ${deliveryFloor.value || 'Ground'}`,
+      elevator: elevatorAvailable.value ? 'Yes' : 'No',
+      packing: packingIncluded.value ? 'Full packing included' : 'Self-packed',
+      assembly: assemblyIncluded.value ? 'Disassembly & reassembly included' : 'Not requested',
+      notes: internalNote.value || job.raw?.form_data?.notes || ''
     })
-
-    const redColor = [220, 38, 38] // #DC2626
-    const darkColor = [15, 23, 42] // #0F172A
-    const grayColor = [100, 116, 139] // #64748B
-    const lightBg = [248, 250, 252] // #F8FAFC
-
-    // 1. Top Red Brand Accent Bar
-    doc.setFillColor(...redColor)
-    doc.rect(0, 0, 210, 6, 'F')
-
-    // 2. Company Logo & Brand Header (Official MoveIt High-Res Logo)
-    try {
-      doc.addImage(MOVEIT_LOGO_BASE64, 'PNG', 14, 11, 46, 10.24)
-    } catch (e) {
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(16)
-      doc.setTextColor(...redColor)
-      doc.text('move-it', 14, 20)
+    if (!ok) {
+      printQuoteSheet()
     }
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Premium Moving & Logistics Maastricht B.V.', 14, 26)
-
-    // Top Right: Company Legal & Contact Details
-    doc.setFontSize(8)
-    doc.setTextColor(...grayColor)
-    doc.text('MoveIt Maastricht B.V.', 196, 16, { align: 'right' })
-    doc.text('Oranjeplein 35D, 6224 KV Maastricht', 196, 20, { align: 'right' })
-    doc.text('Email: info@moveitmaastricht.nl | +31 6 21713503', 196, 24, { align: 'right' })
-    doc.text('KvK: 84920194 • BTW/VAT: NL863412345B01', 196, 28, { align: 'right' })
-
-    // Divider Line
-    doc.setDrawColor(226, 232, 240)
-    doc.setLineWidth(0.4)
-    doc.line(14, 32, 196, 32)
-
-    // 3. Document Title & Quote Meta
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(16)
-    doc.setTextColor(...redColor)
-    doc.text('OFFICIAL MOVING QUOTATION', 14, 42)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...grayColor)
-    doc.text(`Reference: QT-2026-${activeJob.value.ref || '0000'}`, 14, 48)
-    doc.text(`Date of Issue: ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, 14, 53)
-    doc.text(`Quote Validity: 30 Days from issue`, 14, 58)
-
-    // 4. Two Column Box: Client Details & Relocation Summary
-    // Left Box: Client Info
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(14, 64, 88, 42, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('CLIENT INFORMATION', 18, 71)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text(`Name: ${activeJob.value.customer}`, 18, 77)
-    doc.text(`Phone: ${activeJob.value.raw?.form_data?.phone || activeJob.value.phone || 'Available on file'}`, 18, 83)
-    doc.text(`Email: ${activeJob.value.raw?.form_data?.email || activeJob.value.email || 'Client email'}`, 18, 89)
-    doc.text(`Coordinator: ${activeJob.value.coordinator || 'Sherif Eliwa'}`, 18, 95)
-    doc.text(`Priority: ${activeJob.value.priority || 'Standard'}`, 18, 101)
-
-    // Right Box: Move Route & Logistics
-    doc.setFillColor(...lightBg)
-    doc.roundedRect(108, 64, 88, 42, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('RELOCATION SPECIFICATION', 112, 71)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text(`Moving Date: ${activeJob.value.movingDate || 'Flexible'}`, 112, 77)
-    
-    // Pickup
-    const pickupTxt = doc.splitTextToSize(`Pickup: ${activeJob.value.fromFull || 'Maastricht'}`, 80)
-    doc.text(pickupTxt, 112, 83)
-
-    // Delivery
-    const deliveryTxt = doc.splitTextToSize(`Delivery: ${activeJob.value.toFull || 'Destination'}`, 80)
-    doc.text(deliveryTxt, 112, 91)
-
-    doc.text(`Package: ${activeJob.value.package || 'Van + 2 movers'} (~${routeMetrics.value.distanceKm} km)`, 112, 101)
-
-    // 5. Itemized Quote Table (jspdf-autotable)
-    const baseRate = Math.round(revenueExVat.value * 0.75)
-    const transitRate = Math.round(revenueExVat.value * 0.15)
-    const equipmentRate = Math.round(revenueExVat.value * 0.10)
-
-    const tableBody = [
-      [
-        '1',
-        `Dedicated Moving Crew & Commercial Van (${activeJob.value.package})`,
-        `Includes professional movers (${activeJob.value.team || 2} persons), loading, secure transit, and careful unloading.`,
-        `€${baseRate.toLocaleString()}`
-      ],
-      [
-        '2',
-        `Route Transit & Fuel Surcharge (~${routeMetrics.value.distanceKm} km)`,
-        `Transit from ${activeJob.value.fromFull?.slice(0, 30) || 'Origin'} to ${activeJob.value.toFull?.slice(0, 30) || 'Destination'}. Duration: ${routeMetrics.value.driveText}.`,
-        `€${transitRate.toLocaleString()}`
-      ],
-      [
-        '3',
-        'Protective Moving Equipment & Transit Blankets',
-        'Heavy-duty padded blankets, ratchet straps, dollies, mattress covers, and protective floor runners.',
-        `€${equipmentRate.toLocaleString()}`
-      ],
-      [
-        '4',
-        'Goods in Transit Insurance Protection',
-        'Comprehensive relocation insurance coverage up to €50,000 against transit damage.',
-        'INCLUDED'
-      ]
-    ]
-
-    const autoTableFn = autoTable.default || autoTable
-    autoTableFn(doc, {
-      startY: 112,
-      head: [['#', 'Service Description', 'Scope / Specification', 'Amount (EUR)']],
-      body: tableBody,
-      theme: 'grid',
-      headStyles: {
-        fillColor: redColor,
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 8.5
-      },
-      bodyStyles: {
-        textColor: darkColor,
-        fontSize: 8,
-        lineColor: [226, 232, 240]
-      },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 60, fontStyle: 'bold' },
-        2: { cellWidth: 84 },
-        3: { cellWidth: 28, halign: 'right', fontStyle: 'bold' }
-      },
-      alternateRowStyles: {
-        fillColor: [250, 250, 250]
-      },
-      margin: { left: 14, right: 14 }
-    })
-
-    const finalY = (doc.lastAutoTable?.finalY || 180) + 6
-
-    // 6. Totals Box on the Right
-    const totalsX = 115
-    const totalsW = 81
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(totalsX, finalY, totalsW, 36, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Subtotal (Excl. VAT):', totalsX + 4, finalY + 8)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkColor)
-    doc.text(`€${revenueExVat.value.toLocaleString()}`, totalsX + totalsW - 4, finalY + 8, { align: 'right' })
-
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(...grayColor)
-    doc.text('VAT / BTW (21%):', totalsX + 4, finalY + 16)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkColor)
-    doc.text(`€${vatAmount.value.toLocaleString()}`, totalsX + totalsW - 4, finalY + 16, { align: 'right' })
-
-    doc.setDrawColor(226, 232, 240)
-    doc.line(totalsX + 4, finalY + 20, totalsX + totalsW - 4, finalY + 20)
-
-    // Highlight Total Box
-    doc.setFillColor(16, 185, 129) // Emerald
-    doc.roundedRect(totalsX + 3, finalY + 22, totalsW - 6, 11, 2, 2, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.setTextColor(255, 255, 255)
-    doc.text('TOTAL (INCL. VAT):', totalsX + 6, finalY + 29)
-    doc.setFontSize(11)
-    doc.text(`€${totalIncVat.value.toLocaleString()}`, totalsX + totalsW - 6, finalY + 29.5, { align: 'right' })
-
-    // Left Side of Totals: Terms & Payment Info
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('BOOKING & PAYMENT CONDITIONS', 14, finalY + 8)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text('• Fixed price guarantee: no hidden mileage, fuel or stairs surcharges.', 14, finalY + 14)
-    doc.text('• Payment via iDEAL, Bank Transfer, or Debit Card on move date.', 14, finalY + 19)
-    doc.text('• Free cancellation up to 7 calendar days before move date.', 14, finalY + 24)
-    doc.text('• All moves conform to Algemene Voorwaarden voor Verhuizingen (AVV NL).', 14, finalY + 29)
-
-    // 7. Signatures / Confirmation Section
-    const signY = finalY + 44
-    doc.setDrawColor(203, 213, 225)
-    doc.line(14, signY + 15, 85, signY + 15)
-    doc.line(125, signY + 15, 196, signY + 15)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Authorized by: MoveIt Planning & Dispatch', 14, signY + 19)
-    doc.text(`Client Acceptance: ${activeJob.value.customer}`, 125, signY + 19)
-
-    // 8. Footer
-    doc.setFontSize(7)
-    doc.setTextColor(148, 163, 184)
-    doc.text('MoveIt Maastricht B.V. • KvK 84920194 • BTW: NL863412345B01 • moveitmaastricht.nl • Thank you for choosing MoveIt!', 105, 290, { align: 'center' })
-
-    // Save and trigger download
-    const cleanCustomer = (activeJob.value.customer || 'Customer').replace(/[^a-zA-Z0-9]/g, '_')
-    const fileName = `MoveIt_Quotation_QT-2026-${activeJob.value.ref || '0000'}_${cleanCustomer}.pdf`
-    doc.save(fileName)
   } catch (err) {
     console.error('Error generating PDF:', err)
     alert('Direct PDF generation encountered an issue, opening print dialogue. Choose "Save as PDF" to save clean A4 quotation.')
@@ -3163,191 +3326,21 @@ const createInvoiceAlert = () => {
 }
 
 const downloadInvoicePDF = () => {
-  try {
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4'
-    })
-
-    const redColor = [220, 38, 38] // #DC2626
-    const darkColor = [15, 23, 42] // #0F172A
-    const grayColor = [100, 116, 139] // #64748B
-    const lightBg = [248, 250, 252] // #F8FAFC
-
-    const invNumber = `INV-2026-${activeJob.value.ref || '1101'}`
-
-    // 1. Top Dark & Red Brand Bar
-    doc.setFillColor(...darkColor)
-    doc.rect(0, 0, 210, 6, 'F')
-
-    // 2. Company Logo & Brand Header (Official MoveIt High-Res Logo)
-    try {
-      doc.addImage(MOVEIT_LOGO_BASE64, 'PNG', 14, 11, 46, 10.24)
-    } catch (e) {
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(16)
-      doc.setTextColor(...redColor)
-      doc.text('move-it', 14, 20)
-    }
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Premium Moving & Logistics Maastricht B.V.', 14, 26)
-
-    // Top Right: Company Legal & Tax Details
-    doc.setFontSize(8)
-    doc.setTextColor(...grayColor)
-    doc.text('MoveIt Maastricht B.V.', 196, 16, { align: 'right' })
-    doc.text('Oranjeplein 35D, 6224 KV Maastricht, NL', 196, 20, { align: 'right' })
-    doc.text('IBAN: NL44 RABO 0123 4567 89 | BIC: RABONL2U', 196, 24, { align: 'right' })
-    doc.text('KvK: 84920194 • BTW/VAT ID: NL863412345B01', 196, 28, { align: 'right' })
-
-    doc.setDrawColor(226, 232, 240)
-    doc.setLineWidth(0.4)
-    doc.line(14, 32, 196, 32)
-
-    // 3. Document Title: TAX INVOICE / FACTUUR
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(16)
-    doc.setTextColor(...darkColor)
-    doc.text('OFFICIAL TAX INVOICE • FACTUUR', 14, 42)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...grayColor)
-    doc.text(`Invoice Number: ${invNumber}`, 14, 48)
-    doc.text(`Invoice Date: ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`, 14, 53)
-    doc.text(`Payment Status: ${paymentStatus.value.toUpperCase()} (Due within 14 Days)`, 14, 58)
-
-    // 4. Client & Job Specification Boxes
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(14, 64, 88, 38, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('BILL TO (CLIENT)', 18, 71)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.text(`Customer: ${activeJob.value.customer}`, 18, 77)
-    doc.text(`Phone: ${activeJob.value.raw?.form_data?.phone || activeJob.value.phone || '+31 6 21713503'}`, 18, 83)
-    doc.text(`Email: ${activeJob.value.raw?.form_data?.email || activeJob.value.email || 'client@mail.nl'}`, 18, 89)
-    doc.text(`Order Ref: ${activeJob.value.ref || 'J-26-1101'}`, 18, 95)
-
-    doc.setFillColor(...lightBg)
-    doc.roundedRect(108, 64, 88, 38, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('SERVICE & ROUTE SUMMARY', 112, 71)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.text(`Execution Date: ${activeJob.value.movingDate || 'Scheduled'}`, 112, 77)
-    doc.text(doc.splitTextToSize(`From: ${activeJob.value.fromFull || 'Maastricht'}`, 80), 112, 83)
-    doc.text(doc.splitTextToSize(`To: ${activeJob.value.toFull || 'Amsterdam'}`, 80), 112, 90)
-    doc.text(`Logged Crew Time: ${formattedTotalLoggedTime.value}`, 112, 97)
-
-    // 5. Itemized Invoice Table
-    const baseRate = Math.round(revenueExVat.value * 0.75)
-    const transitRate = Math.round(revenueExVat.value * 0.15)
-    const equipmentRate = Math.round(revenueExVat.value * 0.10)
-
-    const autoTableFn = autoTable.default || autoTable
-    autoTableFn(doc, {
-      startY: 108,
-      head: [['#', 'Description', 'VAT %', 'Net Amount (Excl. VAT)']],
-      body: [
-        ['1', `Relocation Service & Crew (${activeJob.value.package || 'Standard Move'})`, '21%', `€${baseRate.toLocaleString()}`],
-        ['2', `Transit & Mileage Allocation (~${routeMetrics.value.distanceKm} km)`, '21%', `€${transitRate.toLocaleString()}`],
-        ['3', 'Packing Materials, Blankets & Cargo Protection', '21%', `€${equipmentRate.toLocaleString()}`],
-        ['4', 'All-Risk Goods-in-Transit Insurance (up to €50,000)', '21%', '€0.00 (Included)']
-      ],
-      theme: 'grid',
-      headStyles: {
-        fillColor: darkColor,
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 8.5
-      },
-      bodyStyles: {
-        textColor: darkColor,
-        fontSize: 8
-      },
-      columnStyles: {
-        0: { cellWidth: 12, halign: 'center' },
-        1: { cellWidth: 112, fontStyle: 'bold' },
-        2: { cellWidth: 24, halign: 'center' },
-        3: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }
-      },
-      margin: { left: 14, right: 14 }
-    })
-
-    const finalY = (doc.lastAutoTable?.finalY || 170) + 8
-
-    // 6. Tax & Total Box
-    const totalsX = 115
-    const totalsW = 81
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(totalsX, finalY, totalsW, 36, 3, 3, 'FD')
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...grayColor)
-    doc.text('Total Net (Excl. BTW):', totalsX + 4, finalY + 8)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkColor)
-    doc.text(`€${revenueExVat.value.toLocaleString()}`, totalsX + totalsW - 4, finalY + 8, { align: 'right' })
-
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(...grayColor)
-    doc.text('Dutch VAT / BTW (21%):', totalsX + 4, finalY + 16)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkColor)
-    doc.text(`€${vatAmount.value.toLocaleString()}`, totalsX + totalsW - 4, finalY + 16, { align: 'right' })
-
-    doc.setFillColor(...redColor)
-    doc.roundedRect(totalsX + 3, finalY + 22, totalsW - 6, 11, 2, 2, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.setTextColor(255, 255, 255)
-    doc.text('TOTAL DUE (EUR):', totalsX + 6, finalY + 29)
-    doc.setFontSize(11)
-    doc.text(`€${totalIncVat.value.toLocaleString()}`, totalsX + totalsW - 6, finalY + 29.5, { align: 'right' })
-
-    // Left Side: Bank Transfer Instructions
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkColor)
-    doc.text('PAYMENT INSTRUCTIONS (BANK / iDEAL)', 14, finalY + 8)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...grayColor)
-    doc.text(`• Beneficiary: MoveIt Maastricht B.V.`, 14, finalY + 14)
-    doc.text(`• IBAN: NL44 RABO 0123 4567 89 (Rabobank NL)`, 14, finalY + 19)
-    doc.text(`• Payment Reference: ${invNumber}`, 14, finalY + 24)
-    doc.text(`• Please remit payment within 14 calendar days of invoice date.`, 14, finalY + 29)
-
-    doc.setFontSize(7)
-    doc.setTextColor(148, 163, 184)
-    doc.text('MoveIt Maastricht B.V. • KvK 84920194 • BTW: NL863412345B01 • Official Dutch Tax Invoice (Factuur)', 105, 290, { align: 'center' })
-
-    if (paymentStatus.value === 'Not Invoiced') {
-      paymentStatus.value = 'Invoiced'
-      handleFieldChange()
-    }
-
-    const cleanCustomer = (activeJob.value.customer || 'Customer').replace(/[^a-zA-Z0-9]/g, '_')
-    doc.save(`MoveIt_Invoice_${invNumber}_${cleanCustomer}.pdf`)
-  } catch (err) {
-    console.error('Error generating Invoice PDF:', err)
-    alert('Invoice PDF created!')
+  const job = activeJob.value
+  const cleanRef = String(job.ref || '1101').replace(/[^0-9A-Za-z-]/g, '')
+  const ok = generateMoveItInvoicePDF({
+    ...job,
+    invoiceType: 'full',
+    invNumber: `INV-26-${cleanRef}`,
+    quoteRef: `QT-${cleanRef}`,
+    estValue: totalIncVat.value || job.estValue || job.actual_revenue || job.est_revenue,
+    movingDate: job.movingDate || '',
+    paymentLink: job.raw?.form_data?.payment_link || '',
+    status: paymentStatus.value
+  })
+  if (ok && paymentStatus.value === 'Not Invoiced') {
+    paymentStatus.value = 'Invoiced'
+    handleFieldChange()
   }
 }
 </script>

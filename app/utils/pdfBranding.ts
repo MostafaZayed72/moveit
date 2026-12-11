@@ -26,15 +26,15 @@ export const drawMoveItPdfHeader = (doc: any, title: string, subtitle: string, r
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.5)
   doc.setTextColor(...grayColor)
-  doc.text('Premium Moving & Logistics Maastricht B.V.', 14, 23.5)
+  doc.text('Premium Relocation & Logistics Services', 14, 23.5)
 
   // Top Right: Legal & Contact Details
   doc.setFontSize(7.5)
   doc.setTextColor(...grayColor)
-  doc.text('MoveIt Maastricht B.V.', 196, 12, { align: 'right' })
-  doc.text('Oranjeplein 35D, 6224 KV Maastricht, NL', 196, 16, { align: 'right' })
-  doc.text('Email: info@moveitmaastricht.nl | +31 6 21713503', 196, 20, { align: 'right' })
-  doc.text('KvK: 84920194 • BTW/VAT: NL863412345B01', 196, 24, { align: 'right' })
+  doc.text('Moveit Maastricht', 196, 12, { align: 'right' })
+  doc.text('Dokter van Kleefstraat 46C, 6217 JK Maastricht, Nederland', 196, 16, { align: 'right' })
+  doc.text('E-mail: info@moveitmaastricht.nl | Tel: +31 6 8409 4271', 196, 20, { align: 'right' })
+  doc.text('BTW: NL005133757B76 | KVK: 95153632', 196, 24, { align: 'right' })
 
   // Divider Line
   doc.setDrawColor(226, 232, 240)
@@ -70,7 +70,54 @@ export const drawMoveItPdfHeader = (doc: any, title: string, subtitle: string, r
   return 48
 }
 
-export const generateMoveItQuotationPDF = (jobOrLead: any) => {
+const loadImageAsDataUrl = async (src: string): Promise<string | null> => {
+  try {
+    if (!src || typeof src !== 'string') return null
+    if (src.startsWith('data:image/')) return src
+    const resp = await fetch(src)
+    if (!resp.ok) return null
+    const blob = await resp.blob()
+    return await new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
+const drawQuotationTopHeader = (doc: jsPDF, rightTitle = 'QUOTATION', rightSub = 'Moveit Maastricht') => {
+  const redColor: [number, number, number] = [220, 38, 38]
+  const grayColor: [number, number, number] = [100, 116, 139]
+  const darkColor: [number, number, number] = [15, 23, 42]
+
+  try {
+    doc.addImage(MOVEIT_LOGO_BASE64, 'PNG', 14, 10, 38, 8.4)
+  } catch {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(18)
+    doc.setTextColor(...redColor)
+    doc.text('move-it', 14, 17)
+  }
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...darkColor)
+  doc.text(rightTitle, 196, 13.5, { align: 'right' })
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(...grayColor)
+  doc.text(rightSub, 196, 18, { align: 'right' })
+
+  doc.setDrawColor(...redColor)
+  doc.setLineWidth(0.55)
+  doc.line(14, 22, 196, 22)
+}
+
+export const generateMoveItQuotationPDF = async (jobOrLead: any): Promise<boolean> => {
   try {
     const doc = new jsPDF({
       orientation: 'portrait',
@@ -78,190 +125,304 @@ export const generateMoveItQuotationPDF = (jobOrLead: any) => {
       format: 'a4'
     })
 
-    const redColor = [220, 38, 38]
-    const darkColor = [15, 23, 42]
-    const grayColor = [100, 116, 139]
-    const lightBg = [248, 250, 252]
+    const redColor: [number, number, number] = [220, 38, 38]
+    const darkColor: [number, number, number] = [15, 23, 42]
+    const grayColor: [number, number, number] = [100, 116, 139]
+    const lightBg: [number, number, number] = [248, 250, 252]
+    const borderCol: [number, number, number] = [226, 232, 240]
 
-    const ref = jobOrLead.ref || ('L-' + String(jobOrLead.id || '1048').slice(0, 8))
+    const formatEur = (val: number) =>
+      'EUR ' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+    const rawRef = String(jobOrLead.ref || ('L-' + String(jobOrLead.id || '1048').slice(0, 8)))
+    const quoteRef = rawRef.startsWith('QT-') ? rawRef : 'QT-' + rawRef.replace(/[^A-Z0-9-]/gi, '')
     const customer = (jobOrLead.customer || jobOrLead.name || 'Valued Customer').replace(/[\"\']/g, '').trim()
     const phone = jobOrLead.phone && jobOrLead.phone !== 'N/A' ? jobOrLead.phone : (jobOrLead.raw?.form_data?.phone || 'On File')
     const email = jobOrLead.email && jobOrLead.email !== 'N/A' ? jobOrLead.email : (jobOrLead.raw?.form_data?.email || 'On File')
-    const movingDate = jobOrLead.movingDate || jobOrLead.shortDate || (jobOrLead.raw?.created_at ? jobOrLead.raw.created_at.split('T')[0] : 'Flexible')
+    const movingDate = jobOrLead.movingDate || jobOrLead.shortDate || (jobOrLead.raw?.created_at ? jobOrLead.raw.created_at.split('T')[0] : 'Flexible / To be confirmed')
     const fromAddress = jobOrLead.fromFull || jobOrLead.raw?.form_data?.from || (jobOrLead.route ? jobOrLead.route.split('→')[0].trim() : 'Maastricht, NL')
     const toAddress = jobOrLead.toFull || jobOrLead.raw?.form_data?.to || (jobOrLead.route ? jobOrLead.route.split('→')[1].trim() : 'Destination')
+    const routeSubtitle = (jobOrLead.route || `${fromAddress} -> ${toAddress}`).replace(/→/g, '->')
     const movePackage = jobOrLead.package || jobOrLead.moveSize || jobOrLead.raw?.form_data?.size || 'Standard Move'
-    const floors = jobOrLead.floors || (jobOrLead.raw?.form_data?.pickupFloor ? (jobOrLead.raw.form_data.pickupFloor + ' → ' + (jobOrLead.raw.form_data.deliveryFloor || 'Ground')) : 'Ground Floor')
-    const elevator = jobOrLead.elevator || jobOrLead.raw?.form_data?.elevator || 'No'
-    const packing = jobOrLead.packing || (jobOrLead.raw?.form_data?.packing === 'yes' ? 'Yes (Full Packing)' : 'Self Packed')
-    const assembly = jobOrLead.assembly || (jobOrLead.raw?.form_data?.assembly === 'yes' ? 'Yes (Included)' : 'Not Required')
+    const volumeM3 = jobOrLead.volumeM3 || jobOrLead.raw?.form_data?.estimated_volume_m3 || ''
+    const floors = jobOrLead.floors || (jobOrLead.raw?.form_data?.pickupFloor ? (jobOrLead.raw.form_data.pickupFloor + ' -> ' + (jobOrLead.raw.form_data.deliveryFloor || 'Ground')) : 'Ground / Standard Access')
+    const elevator = jobOrLead.elevator || jobOrLead.raw?.form_data?.elevator || 'Standard / No external lift specified'
+    const packing = jobOrLead.packing || (jobOrLead.raw?.form_data?.packing === 'yes' ? 'Full packing included' : 'Self-packed by customer')
+    const assembly = jobOrLead.assembly || (jobOrLead.raw?.form_data?.assembly === 'yes' ? 'Disassembly & reassembly included' : 'Not requested')
     const notes = jobOrLead.notes || jobOrLead.raw?.form_data?.notes || ''
 
-    const estRevenue = Number(jobOrLead.estValue || jobOrLead.actual_revenue || jobOrLead.est_revenue || 450)
+    const estRevenue = Number(
+      String(jobOrLead.estValue || jobOrLead.actual_revenue || jobOrLead.est_revenue || 450)
+        .replace(/[^0-9.,-]/g, '')
+        .replace(',', '.')
+    ) || 450
     const netTotal = Math.round((estRevenue / 1.21) * 100) / 100
     const vatAmount = Math.round((estRevenue - netTotal) * 100) / 100
+    const optionBPrice = Number(jobOrLead.optionBPrice || 0)
     const todayStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-    drawMoveItPdfHeader(
-      doc,
-      'OFFICIAL RELOCATION QUOTATION',
-      'MoveIt Maastricht B.V. • Professional Moving Services',
-      [
-        { label: 'Quote Ref', value: 'QT-2026-' + ref },
-        { label: 'Issue Date', value: todayStr },
-        { label: 'Validity', value: '30 Days' },
-        { label: 'Status', value: jobOrLead.status || 'Active Lead' }
-      ]
-    )
+    const rawPhotos: string[] = Array.isArray(jobOrLead.photos)
+      ? jobOrLead.photos
+      : Array.isArray(jobOrLead.raw?.form_data?.photos)
+        ? jobOrLead.raw.form_data.photos
+        : Array.isArray(jobOrLead.raw?.photos)
+          ? jobOrLead.raw.photos
+          : []
 
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(14, 52, 88, 38, 2.5, 2.5, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('CLIENT INFORMATION', 18, 58)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.text('Customer: ' + customer, 18, 64)
-    doc.text('Phone: ' + phone, 18, 70)
-    doc.text('Email: ' + email, 18, 76)
-    doc.text('Source: ' + (jobOrLead.source || 'Direct / Website'), 18, 82)
-    doc.text('Priority: ' + (jobOrLead.priority || 'Standard'), 18, 87)
-
-    doc.setFillColor(...lightBg)
-    doc.roundedRect(108, 52, 88, 38, 2.5, 2.5, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('RELOCATION SPECIFICATION', 112, 58)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.text('Moving Date: ' + movingDate, 112, 64)
-    const pFrom = doc.splitTextToSize('Pickup: ' + fromAddress, 80)
-    doc.text(pFrom[0] || ('Pickup: ' + fromAddress), 112, 70)
-    const pTo = doc.splitTextToSize('Delivery: ' + toAddress, 80)
-    doc.text(pTo[0] || ('Delivery: ' + toAddress), 112, 76)
-    doc.text('Move Size / Package: ' + movePackage, 112, 82)
-    doc.text('Floors: ' + floors + ' | Elevator: ' + elevator, 112, 87)
-
-    const baseAmount = Math.round(netTotal * 0.70)
-    const transitAmount = Math.round(netTotal * 0.18)
-    const equipAmount = Math.round((netTotal - baseAmount - transitAmount) * 100) / 100
-
-    const tableRows = [
-      [
-        '1',
-        'Dedicated Moving Crew & Commercial Van (' + movePackage + ')',
-        'Loading, secured transit, and careful unloading into designated rooms.',
-        '€' + baseAmount.toFixed(2)
-      ],
-      [
-        '2',
-        'Route Transit & Fuel Surcharge (' + (jobOrLead.route || 'Direct Route') + ')',
-        'Door-to-door transit between pickup and delivery locations.',
-        '€' + transitAmount.toFixed(2)
-      ],
-      [
-        '3',
-        'Protective Equipment & Blankets',
-        'Padded moving blankets, straps, dollies, mattress covers. Packing: ' + packing + '.',
-        '€' + equipAmount.toFixed(2)
-      ],
-      [
-        '4',
-        'Goods in Transit Insurance Protection',
-        'Comprehensive relocation insurance coverage up to €50,000.',
-        'INCLUDED'
-      ]
-    ]
+    const inventoryRaw = jobOrLead.inventory || jobOrLead.raw?.form_data?.inventory || jobOrLead.raw?.form_data?.items || []
+    const inventoryList: string[] = Array.isArray(inventoryRaw)
+      ? inventoryRaw.map((it: any) => (typeof it === 'string' ? it : `${it.qty || it.quantity || 1}x ${it.name || it.label || it.item || 'Item'}`))
+      : typeof inventoryRaw === 'string' && inventoryRaw.trim()
+        ? inventoryRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        : []
 
     const autoTableFn = (autoTable as any).default || autoTable
+
+    // === PAGE 1 ===
+    drawQuotationTopHeader(doc, 'QUOTATION', 'Moveit Maastricht')
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(17)
+    doc.setTextColor(...darkColor)
+    doc.text(optionBPrice > 0 ? 'Relocation quotation — Options A & B' : 'Fixed-price relocation quotation', 14, 33)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(...redColor)
+    doc.text(routeSubtitle.slice(0, 85), 14, 39.5)
+
+    // Specification Table
     autoTableFn(doc, {
-      startY: 94,
-      head: [['#', 'Service Description', 'Details & Scope', 'Amount (Excl. VAT)']],
-      body: tableRows,
-      theme: 'grid',
-      headStyles: {
-        fillColor: darkColor,
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 8,
-        halign: 'left'
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: darkColor
+      startY: 45,
+      body: [
+        ['Customer', `${customer} (${phone} · ${email})`],
+        ['Quotation reference', `${quoteRef}  |  Issued: ${todayStr} (Valid 30 days)`],
+        ['Pickup address', fromAddress],
+        ['Delivery address', toAddress],
+        ['Moving day', movingDate],
+        ['Package & volume', movePackage + (volumeM3 ? ` (~${volumeM3} m3)` : '')],
+        ['Access & floors', floors],
+        ['Lift / elevator', String(elevator)],
+        ['Packing & assembly', `${packing} · ${assembly}`],
+        ['Payment terms', '30% booking deposit on confirmation · 70% balance upon completion'],
+        ['Status', jobOrLead.status || 'Active Quotation']
+      ],
+      theme: 'plain',
+      styles: {
+        fontSize: 8.5,
+        cellPadding: { top: 2.3, bottom: 2.3, left: 2, right: 2 },
+        textColor: darkColor,
+        lineColor: borderCol,
+        lineWidth: { bottom: 0.2 }
       },
       columnStyles: {
-        0: { cellWidth: 8, halign: 'center' },
-        1: { cellWidth: 62 },
-        2: { cellWidth: 78 },
-        3: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }
+        0: { cellWidth: 46, fontStyle: 'bold', textColor: grayColor },
+        1: { cellWidth: 136, fontStyle: 'normal', textColor: darkColor }
       },
       margin: { left: 14, right: 14 }
     })
 
-    const finalY = (doc as any).lastAutoTable?.finalY || 155
+    let curY = ((doc as any).lastAutoTable?.finalY || 145) + 8
 
-    doc.setFillColor(...lightBg)
-    doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(114, finalY + 6, 82, 30, 2, 2, 'FD')
+    if (optionBPrice > 0) {
+      const optBNet = Math.round((optionBPrice / 1.21) * 100) / 100
+      const optBVat = Math.round((optionBPrice - optBNet) * 100) / 100
+      autoTableFn(doc, {
+        startY: curY,
+        head: [['Option', 'Scope', 'Excl. VAT', 'VAT (21%)', 'Total incl. VAT']],
+        body: [
+          ['Option A', 'Standard door-to-door relocation (self-disassembly)', formatEur(netTotal), formatEur(vatAmount), formatEur(estRevenue)],
+          ['Option B', 'Full relocation + furniture disassembly & reassembly', formatEur(optBNet), formatEur(optBVat), formatEur(optionBPrice)]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: darkColor, textColor: [255, 255, 255], fontSize: 8.5, fontStyle: 'bold' },
+        bodyStyles: { fontSize: 8.5, textColor: darkColor },
+        columnStyles: { 0: { cellWidth: 22, fontStyle: 'bold' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right', fontStyle: 'bold' } },
+        margin: { left: 14, right: 14 }
+      })
+      curY = ((doc as any).lastAutoTable?.finalY || curY + 28) + 6
+    } else {
+      // Fixed Price Grey Summary Box (matching QT-350829 / QT-176943)
+      doc.setFillColor(...lightBg)
+      doc.setDrawColor(...borderCol)
+      doc.roundedRect(14, curY, 182, 30, 2.5, 2.5, 'FD')
 
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('Subtotal (Excl. BTW):', 118, finalY + 13)
-    doc.text('€' + netTotal.toFixed(2), 192, finalY + 13, { align: 'right' })
-
-    doc.text('21% Dutch BTW / VAT:', 118, finalY + 19)
-    doc.text('€' + vatAmount.toFixed(2), 192, finalY + 19, { align: 'right' })
-
-    doc.setDrawColor(226, 232, 240)
-    doc.line(118, finalY + 22, 192, finalY + 22)
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9.5)
-    doc.setTextColor(...redColor)
-    doc.text('Total Quotation (EUR):', 118, finalY + 29)
-    doc.text('€' + estRevenue.toFixed(2), 192, finalY + 29, { align: 'right' })
-
-    if (notes) {
-      doc.setFillColor(254, 243, 199)
-      doc.setDrawColor(245, 158, 11)
-      doc.roundedRect(14, finalY + 6, 94, 30, 2, 2, 'FD')
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(7.5)
-      doc.setTextColor(180, 83, 9)
-      doc.text('CUSTOMER NOTES & PREFERENCES:', 18, finalY + 12)
+      doc.setFontSize(9)
+      doc.setTextColor(...grayColor)
+      doc.text('FIXED PRICE', 20, curY + 8)
+
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(17)
+      doc.setTextColor(...darkColor)
+      doc.text(formatEur(estRevenue), 20, curY + 17)
+
       doc.setFont('helvetica', 'normal')
-      doc.setTextColor(30, 41, 59)
-      const splitNotes = doc.splitTextToSize(notes, 86)
-      doc.text(splitNotes.slice(0, 3), 18, finalY + 18)
+      doc.setFontSize(8.5)
+      doc.setTextColor(...grayColor)
+      doc.text(`incl. 21% BTW (${formatEur(netTotal)} excl. VAT + ${formatEur(vatAmount)} VAT)`, 20, curY + 23.5)
+
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...redColor)
+      doc.text(`30% Deposit: ${formatEur(Math.round(estRevenue * 0.3 * 100) / 100)}`, 190, curY + 13, { align: 'right' })
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(...grayColor)
+      doc.text(`70% Balance: ${formatEur(Math.round(estRevenue * 0.7 * 100) / 100)}`, 190, curY + 19, { align: 'right' })
+      curY += 36
     }
 
-    const footerY = Math.max(finalY + 42, 240)
-    doc.setDrawColor(226, 232, 240)
-    doc.line(14, footerY, 196, footerY)
-
+    // Fixed-price conditions note
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7.5)
+    doc.setFontSize(9)
     doc.setTextColor(...darkColor)
-    doc.text('Payment Terms & Confirmation:', 14, footerY + 5)
-
+    doc.text('Fixed-price conditions', 14, curY)
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
+    doc.setFontSize(8)
     doc.setTextColor(...grayColor)
-    doc.text('A deposit of 20% secures your relocation date and assigned crew. Balance payable upon delivery completion.', 14, footerY + 9)
-    doc.text('Bank: Rabobank Maastricht • IBAN: NL44 RABO 0123 4567 89 • BIC: RABONL2U • KvK: 84920194 • BTW: NL863412345B01', 14, footerY + 13)
-    doc.text('MoveIt Maastricht B.V. is certified under Dutch transport regulations. All services subject to AVC/CMR terms.', 14, footerY + 17)
+    const condText = doc.splitTextToSize(
+      'This quotation is a fixed-price guarantee based on the route, access details, and inventory shared with Moveit Maastricht. No unexpected mileage, fuel, or weekend surcharges apply.',
+      182
+    )
+    doc.text(condText, 14, curY + 5)
+
+    // === PAGE 2: SCOPE, INVENTORY, PAYMENT & BANK DETAILS ===
+    doc.addPage()
+    drawQuotationTopHeader(doc, 'QUOTATION', `${quoteRef} · ${customer}`)
+
+    let p2Y = 31
+    const drawSection = (title: string, lines: string[]) => {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(10.5)
+      doc.setTextColor(...darkColor)
+      doc.text(title, 14, p2Y)
+      p2Y += 5.5
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...grayColor)
+      for (const ln of lines) {
+        const wrapped = doc.splitTextToSize('• ' + ln, 180)
+        doc.text(wrapped, 16, p2Y)
+        p2Y += wrapped.length * 4.2 + 1
+      }
+      p2Y += 3
+    }
+
+    drawSection('Included services', [
+      `Dedicated commercial moving van (${movePackage}) and experienced professional crew.`,
+      'Protective padded moving blankets, ratchet straps, dollies, and floor/furniture protection.',
+      'Careful loading at pickup, direct secured transit, and placement in designated rooms at delivery.',
+      'Goods in transit insurance protection up to EUR 50,000 under Dutch AVC/CMR transport conditions.'
+    ])
+
+    drawSection('Customer preparation and exclusions', [
+      'Small personal items and boxes packed and sealed prior to crew arrival unless full packing was agreed.',
+      'Please arrange clear parking space or municipal parking permits near both addresses where required.',
+      'Washing machines, dishwashers, and electrical appliances should be disconnected and drained beforehand.'
+    ])
+
+    drawSection('Agreed inventory — summary', inventoryList.length > 0
+      ? [
+          `Total recorded items: ${inventoryList.length}${volumeM3 ? ` (Estimated volume: ${volumeM3} m3)` : ''}${rawPhotos.length ? ` · ${rawPhotos.length} reference photo(s) attached.` : ''}`,
+          inventoryList.slice(0, 14).join(', ') + (inventoryList.length > 14 ? ` (+${inventoryList.length - 14} more items)` : '')
+        ]
+      : [
+          `Standard household inventory matching ${movePackage}${volumeM3 ? ` (~${volumeM3} m3)` : ''}.${rawPhotos.length ? ` ${rawPhotos.length} reference photo(s) attached.` : ''}`,
+          notes ? `Customer notes: ${notes}` : 'Any major additional items should be communicated prior to move day.'
+        ]
+    )
+
+    drawSection('Booking deposit and payment', [
+      `A 30% booking deposit (${formatEur(Math.round(estRevenue * 0.3 * 100) / 100)} incl. VAT) secures your moving date and assigned crew.`,
+      `The remaining 70% balance (${formatEur(Math.round(estRevenue * 0.7 * 100) / 100)} incl. VAT) is payable upon completion of the relocation.`
+    ])
+
+    // Bank Details Box
+    doc.setFillColor(...lightBg)
+    doc.setDrawColor(...borderCol)
+    doc.roundedRect(14, p2Y, 182, 26, 2.5, 2.5, 'FD')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+    doc.setTextColor(...darkColor)
+    doc.text('Bank & Company Details', 18, p2Y + 7)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...grayColor)
+    doc.text('Account Holder: Moveit Maastricht   |   Bank: ING Bank', 18, p2Y + 13)
+    doc.text('IBAN: NL97 INGB 0108081591   |   BIC: INGBNL2A', 18, p2Y + 18)
+    doc.text('KVK: 95153632   |   BTW: NL005133757B76   |   info@moveitmaastricht.nl', 18, p2Y + 23)
+    p2Y += 34
+
+    // Acceptance & Next Steps
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10.5)
+    doc.setTextColor(...darkColor)
+    doc.text('Acceptance and next steps', 14, p2Y)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...grayColor)
+    doc.text('To confirm this relocation, reply by email or WhatsApp (+31 6 8409 4271) with your confirmation.', 14, p2Y + 5.5)
+
+    // === PHOTOGRAPH PAGES (2x2 Grid, 4 photos per page) ===
+    if (rawPhotos.length > 0) {
+      const loadedPhotos: string[] = []
+      for (const src of rawPhotos.slice(0, 24)) {
+        const dataUrl = await loadImageAsDataUrl(src)
+        if (dataUrl) loadedPhotos.push(dataUrl)
+      }
+
+      for (let i = 0; i < loadedPhotos.length; i += 4) {
+        doc.addPage()
+        const chunk = loadedPhotos.slice(i, i + 4)
+        drawQuotationTopHeader(
+          doc,
+          `Reference photographs · ${loadedPhotos.length} photos`,
+          `${quoteRef} · ${customer}`
+        )
+
+        const cellW = 86
+        const cellH = 102
+        const positions = [
+          [14, 30],
+          [110, 30],
+          [14, 144],
+          [110, 144]
+        ]
+        chunk.forEach((imgData, idx) => {
+          const [px, py] = positions[idx]
+          doc.setDrawColor(...borderCol)
+          doc.setFillColor(...lightBg)
+          doc.roundedRect(px, py, cellW, cellH, 2, 2, 'FD')
+          try {
+            const fmt = imgData.includes('image/png') ? 'PNG' : 'JPEG'
+            doc.addImage(imgData, fmt, px + 3, py + 3, cellW - 6, cellH - 14)
+          } catch {
+            // Skip unreadable image silently
+          }
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(8)
+          doc.setTextColor(...grayColor)
+          doc.text(`Photo ${i + idx + 1}`, px + 4, py + cellH - 4)
+        })
+      }
+    }
+
+    // Apply consistent footer + Page X / Y across all pages
+    const totalPages = doc.getNumberOfPages()
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p)
+      doc.setDrawColor(...borderCol)
+      doc.setLineWidth(0.25)
+      doc.line(14, 281, 196, 281)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7.5)
+      doc.setTextColor(...grayColor)
+      doc.text('Moveit Maastricht · Dokter van Kleefstraat 46C · 6217 JK Maastricht · +31 6 8409 4271', 14, 286)
+      doc.text(`Page ${p} / ${totalPages}`, 196, 286, { align: 'right' })
+    }
 
     const safeCustomer = customer.replace(/[^a-zA-Z0-9]/g, '_')
-    doc.save('MoveIt_Quotation_' + ref + '_' + safeCustomer + '.pdf')
+    doc.save('Moveit_' + safeCustomer + '_' + quoteRef + '.pdf')
     return true
   } catch (err) {
     console.error('Error generating quotation PDF:', err)
@@ -277,158 +438,327 @@ export const generateMoveItInvoicePDF = (order: any) => {
       format: 'a4'
     })
 
-    const redColor = [220, 38, 38]
-    const darkColor = [15, 23, 42]
-    const grayColor = [100, 116, 139]
-    const lightBg = [248, 250, 252]
+    const redColor: [number, number, number] = [220, 38, 38]
+    const darkColor: [number, number, number] = [15, 23, 42]
+    const grayColor: [number, number, number] = [100, 116, 139]
+    const lightBg: [number, number, number] = [248, 250, 252]
+
+    const formatEurNl = (val: number) => {
+      return 'EUR ' + val.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    }
 
     const ref = order.ref || ('J-' + String(order.id || '1101').slice(0, 8))
-    const invNumber = 'INV-2026-' + ref
+    const invNumber = order.invNumber || (String(ref).startsWith('INV-') ? String(ref) : ('INV-26-' + String(ref).replace(/[^A-Z0-9-]/gi, '')))
+    const quoteRef = order.quoteRef || ('QT-' + String(ref).replace(/[^0-9]/g, '').slice(0, 6).padEnd(6, '0'))
     const customer = (order.customer || order.name || 'Client').replace(/[\"\']/g, '').trim()
-    const phone = order.phone && order.phone !== 'N/A' ? order.phone : (order.raw?.form_data?.phone || 'On File')
-    const email = order.email && order.email !== 'N/A' ? order.email : (order.raw?.form_data?.email || 'On File')
-    const movingDate = order.movingDate || order.shortDate || (order.raw?.created_at ? order.raw.created_at.split('T')[0] : 'Completed')
-    const fromAddress = order.fromFull || order.raw?.form_data?.from || (order.route ? order.route.split('→')[0].trim() : 'Maastricht, NL')
-    const toAddress = order.toFull || order.raw?.form_data?.to || (order.route ? order.route.split('→')[1].trim() : 'Destination')
-    const movePackage = order.package || 'Relocation Service'
-    const status = (order.operationalStatus || order.status || 'Confirmed').toUpperCase()
+    const fromAddress = order.fromFull || order.address || order.raw?.form_data?.from || (order.route ? order.route.split('→')[0].trim() : 'Maastricht')
+    const toAddress = order.toFull || order.raw?.form_data?.to || (order.route ? order.route.split('→')[1].trim() : '')
+    const routeText = order.route ? String(order.route).replace('→', 'naar') : (toAddress ? `${fromAddress} naar ${toAddress}` : fromAddress)
+    const paymentLink = order.paymentLink || ''
+    const movingDate = order.movingDate || order.verhuisdatum || order.raw?.form_data?.date || ''
+    const vatRate = Number(order.vatRate ?? 21)
 
-    const rawTotal = Number(order.estValue || order.actual_revenue || order.est_revenue || 450)
-    const netTotal = Math.round((rawTotal / 1.21) * 100) / 100
-    const vatAmount = Math.round((rawTotal - netTotal) * 100) / 100
-    const todayStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    // Determine invoice type: 'deposit_30' | 'balance_70' | 'extra_work' | 'full'
+    const descLower = String(order.desc || order.paymentType || '').toLowerCase()
+    const betalingLower = String(order.betaling || '').toLowerCase()
+    let invoiceType: 'deposit_30' | 'balance_70' | 'extra_work' | 'full' = order.invoiceType || 'full'
+    if (!order.invoiceType) {
+      if (descLower.includes('aanbetaling') || betalingLower.includes('30%')) invoiceType = 'deposit_30'
+      else if (descLower.includes('restbetaling') || descLower.includes('resterend') || betalingLower.includes('70%')) invoiceType = 'balance_70'
+      else if (descLower.includes('meerwerk') || descLower.includes('aanvullend')) invoiceType = 'extra_work'
+    }
 
-    drawMoveItPdfHeader(
-      doc,
-      'OFFICIAL TAX INVOICE • FACTUUR',
-      'MoveIt Maastricht B.V. • KvK: 84920194 • BTW: NL863412345B01',
-      [
-        { label: 'Invoice No', value: invNumber },
-        { label: 'Invoice Date', value: todayStr },
-        { label: 'Job Ref', value: ref },
-        { label: 'Payment Status', value: status === 'COMPLETED' ? 'PAID' : status }
-      ]
-    )
+    const customItems = Array.isArray(order.items) && order.items.length > 0 ? order.items : null
+    const rawAmountNum = Number(
+      String(order.estValue || order.actual_revenue || order.est_revenue || order.amount || 450)
+        .replace(/[^0-9.,-]/g, '')
+        .replace(',', '.')
+    ) || 450
 
-    doc.setFillColor(...lightBg)
+    const netTotal = customItems
+      ? Math.round(customItems.reduce((sum: number, it: any) => sum + (Number(it.netAmount) || 0), 0) * 100) / 100
+      : Math.round((rawAmountNum / (1 + vatRate / 100)) * 100) / 100
+    const vatAmount = customItems
+      ? Math.round(netTotal * (vatRate / 100) * 100) / 100
+      : Math.round((rawAmountNum - netTotal) * 100) / 100
+    const totalIncl = Math.round((netTotal + vatAmount) * 100) / 100
+
+    const todayNl = order.date || new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+    const paymentLabel =
+      invoiceType === 'deposit_30'
+        ? 'Aanbetaling 30%'
+        : invoiceType === 'balance_70'
+          ? 'Restbetaling 70%'
+          : invoiceType === 'extra_work'
+            ? (order.status === 'Paid' ? 'Voldaan' : 'Binnen 14 dagen')
+            : (order.status === 'Paid' ? 'Voldaan' : 'Binnen 14 dagen')
+
+    // Clean Header matching Factuur_INV-26-1128-01 / 02 / 03
+    try {
+      doc.addImage(MOVEIT_LOGO_BASE64, 'PNG', 14, 14, 46, 10.2)
+    } catch {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(22)
+      doc.setTextColor(...redColor)
+      doc.text('move-it', 14, 22)
+    }
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(...grayColor)
+    doc.text('Premium Relocation & Logistics Services', 14, 28)
+    doc.text('People. Places. New Beginnings.', 14, 32)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(20)
+    doc.setTextColor(...darkColor)
+    doc.text('FACTUUR', 196, 20, { align: 'right' })
+
+    doc.setFontSize(10)
+    doc.setTextColor(...redColor)
+    doc.text(invNumber, 196, 26, { align: 'right' })
+
+    // Left: MOVEIT MAASTRICHT | Right: FACTUURGEGEVENS
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...darkColor)
+    doc.text('MOVEIT MAASTRICHT', 14, 46)
+    doc.text('FACTUURGEGEVENS', 112, 46)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...grayColor)
+    doc.text('Dokter van Kleefstraat 46C', 14, 52)
+    doc.text('6217 JK Maastricht, Nederland', 14, 57)
+    doc.text('BTW: NL005133757B76  |  KVK: 95153632', 14, 62)
+
+    const metaRows: [string, string][] = [
+      ['Factuurdatum', todayNl],
+      ['Vervaldatum', order.dueDate || todayNl],
+      ['Offertenummer', quoteRef],
+      ...(movingDate ? ([['Verhuisdatum', movingDate]] as [string, string][]) : []),
+      ['Betaling', paymentLabel]
+    ]
+    let metaY = 52
+    for (const [k, v] of metaRows) {
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(...grayColor)
+      doc.text(k, 112, metaY)
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(...darkColor)
+      doc.text(String(v), 196, metaY, { align: 'right' })
+      metaY += 5
+    }
+
+    const dividerY = Math.max(73, metaY + 3)
     doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(14, 52, 88, 38, 2.5, 2.5, 'FD')
+    doc.line(14, dividerY, 196, dividerY)
 
+    // Left: FACTUUR AAN | Right: VERHUIZING
+    const infoY = dividerY + 9
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
+    doc.setFontSize(8.5)
     doc.setTextColor(...darkColor)
-    doc.text('INVOICE TO (CLIENT)', 18, 58)
+    doc.text('FACTUUR AAN', 14, infoY)
+    doc.text('VERHUIZING', 112, infoY)
+
+    doc.setFontSize(9)
+    doc.setTextColor(...darkColor)
+    doc.text(customer, 14, infoY + 6)
+    doc.text(routeText.slice(0, 48), 112, infoY + 6)
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.text('Customer Name: ' + customer, 18, 64)
-    doc.text('Contact Phone: ' + phone, 18, 70)
-    doc.text('Contact Email: ' + email, 18, 76)
-    doc.text('Address: ' + fromAddress.slice(0, 42), 18, 82)
-    doc.text('Billing Type: ' + (order.type || 'Individual Relocation'), 18, 87)
+    doc.setFontSize(8.5)
+    doc.setTextColor(...grayColor)
+    doc.text(fromAddress.slice(0, 48), 14, infoY + 11)
+    if (toAddress) doc.text(toAddress.slice(0, 48), 14, infoY + 16)
+    doc.text('Volgens vaste offerte ' + quoteRef, 112, infoY + 11)
 
-    doc.setFillColor(...lightBg)
-    doc.roundedRect(108, 52, 88, 38, 2.5, 2.5, 'FD')
+    // Line items table
+    const defaultDesc =
+      invoiceType === 'deposit_30'
+        ? `Aanbetaling 30% - Verhuizing ${routeText}`
+        : invoiceType === 'balance_70'
+          ? `Restbetaling 70% - Verhuizing ${routeText}`
+          : invoiceType === 'extra_work'
+            ? `Meerwerk / Aanvullende werkzaamheden - ${routeText}`
+            : `Verhuizing ${routeText}`
 
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('SERVICE DETAILS', 112, 58)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.text('Execution Date: ' + movingDate, 112, 64)
-    doc.text('Route: ' + (order.route || 'Direct Route'), 112, 70)
-    doc.text('Service Scope: ' + movePackage, 112, 76)
-    doc.text('Destination: ' + toAddress.slice(0, 40), 112, 82)
-    doc.text('Payment Term: Net 14 Days from invoice date', 112, 87)
+    const tableBody = customItems
+      ? customItems.map((it: any) => [
+          `${it.description || 'Service'}${it.category ? '\n' + it.category : ''}`,
+          String(it.qty || 1),
+          formatEurNl(Number(it.netAmount || 0))
+        ])
+      : [[(order.desc || defaultDesc) + '\nVolgens offerte ' + quoteRef, '1', formatEurNl(netTotal)]]
 
     const autoTableFn = (autoTable as any).default || autoTable
     autoTableFn(doc, {
-      startY: 94,
-      head: [['#', 'Item / Service', 'Category', 'VAT Rate', 'Net Amount (EUR)']],
-      body: [
-        ['1', 'Relocation & Logistics Service (' + movePackage + ')', 'Moving Services', '21%', '€' + netTotal.toFixed(2)]
-      ],
-      theme: 'grid',
+      startY: infoY + 25,
+      head: [['Omschrijving', 'Aantal', 'Bedrag excl. btw']],
+      body: tableBody,
+      theme: 'plain',
       headStyles: {
-        fillColor: darkColor,
-        textColor: [255, 255, 255],
+        fillColor: lightBg,
+        textColor: darkColor,
         fontStyle: 'bold',
-        fontSize: 8,
-        halign: 'left'
+        fontSize: 8.5,
+        cellPadding: 4
       },
       bodyStyles: {
-        fontSize: 8,
-        textColor: darkColor
+        fontSize: 8.5,
+        textColor: darkColor,
+        cellPadding: 4
       },
       columnStyles: {
-        0: { cellWidth: 8, halign: 'center' },
-        1: { cellWidth: 85 },
-        2: { cellWidth: 40 },
-        3: { cellWidth: 20, halign: 'center' },
-        4: { cellWidth: 29, halign: 'right', fontStyle: 'bold' }
+        0: { cellWidth: 120 },
+        1: { cellWidth: 22, halign: 'center' },
+        2: { cellWidth: 40, halign: 'right' }
       },
       margin: { left: 14, right: 14 }
     })
 
-    const finalY = (doc as any).lastAutoTable?.finalY || 120
-
-    doc.setFillColor(...lightBg)
+    const finalY = (doc as any).lastAutoTable?.finalY || 135
     doc.setDrawColor(226, 232, 240)
-    doc.roundedRect(114, finalY + 8, 82, 32, 2, 2, 'FD')
+    doc.line(14, finalY + 2, 196, finalY + 2)
 
+    // Totals block
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('Subtotal (Excl. BTW):', 118, finalY + 16)
-    doc.text('€' + netTotal.toFixed(2), 192, finalY + 16, { align: 'right' })
-
-    doc.text('Dutch BTW (21.00%):', 118, finalY + 22)
-    doc.text('€' + vatAmount.toFixed(2), 192, finalY + 22, { align: 'right' })
-
-    doc.setDrawColor(226, 232, 240)
-    doc.line(118, finalY + 26, 192, finalY + 26)
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.setTextColor(...redColor)
-    doc.text('Total Due (Incl. BTW):', 118, finalY + 34)
-    doc.text('€' + rawTotal.toFixed(2), 192, finalY + 34, { align: 'right' })
-
-    doc.setFillColor(241, 245, 249)
-    doc.setDrawColor(203, 213, 225)
-    doc.roundedRect(14, finalY + 8, 94, 32, 2, 2, 'FD')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.setTextColor(...darkColor)
-    doc.text('BANK TRANSFER INSTRUCTIONS:', 18, finalY + 16)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(51, 65, 85)
-    doc.text('Account Name: MoveIt Maastricht B.V.', 18, finalY + 22)
-    doc.text('IBAN: NL44 RABO 0123 4567 89 • BIC: RABONL2U', 18, finalY + 27)
-    doc.text('Payment Reference: ' + invNumber, 18, finalY + 32)
-
-    const footerY = 245
-    doc.setDrawColor(226, 232, 240)
-    doc.line(14, footerY, 196, footerY)
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...darkColor)
-    doc.text('Thank you for choosing MoveIt Maastricht!', 14, footerY + 5)
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
+    doc.setFontSize(9)
     doc.setTextColor(...grayColor)
-    doc.text('For billing inquiries, please contact info@moveitmaastricht.nl or call +31 6 21713503.', 14, footerY + 9)
-    doc.text('All transport and storage contracts governed by Dutch general relocation conditions (AVC/CMR).', 14, footerY + 13)
+    doc.text('Subtotaal (excl. btw)', 112, finalY + 12)
+    doc.setTextColor(...darkColor)
+    doc.text(formatEurNl(netTotal), 196, finalY + 12, { align: 'right' })
+
+    doc.setTextColor(...grayColor)
+    doc.text(`BTW (${vatRate}%)`, 112, finalY + 19)
+    doc.setTextColor(...darkColor)
+    doc.text(formatEurNl(vatAmount), 196, finalY + 19, { align: 'right' })
+
+    doc.setDrawColor(226, 232, 240)
+    doc.line(112, finalY + 24, 196, finalY + 24)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10.5)
+    doc.setTextColor(...darkColor)
+    doc.text('Totaal te voldoen', 112, finalY + 32)
+    doc.setTextColor(...redColor)
+    doc.text(formatEurNl(totalIncl), 196, finalY + 32, { align: 'right' })
+
+    // Pink Payment Instruction Box (differs per official Factuur variant)
+    const boxY = finalY + 42
+    doc.setFillColor(254, 242, 242)
+    doc.roundedRect(14, boxY, 182, 26, 3, 3, 'F')
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+    doc.setTextColor(...redColor)
+
+    const boxTitle =
+      invoiceType === 'deposit_30'
+        ? 'BETAAL DE AANBETALING'
+        : invoiceType === 'balance_70'
+          ? 'BETAAL DE RESTERENDE 70%'
+          : invoiceType === 'extra_work'
+            ? 'BETAAL DE AANVULLENDE FACTUUR'
+            : 'BETAAL DE FACTUUR'
+    doc.text(boxTitle, 20, boxY + 8)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...darkColor)
+
+    if ((invoiceType === 'deposit_30' || invoiceType === 'full') && paymentLink) {
+      doc.text('Via de ING-betaallink (klik op de link):', 20, boxY + 14)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setTextColor(...redColor)
+      doc.text('ING-betaalverzoek - ' + formatEurNl(totalIncl), 20, boxY + 21)
+      doc.link(20, boxY + 17, 75, 6, { url: paymentLink })
+    } else if (invoiceType === 'deposit_30') {
+      doc.text('Via de ING-betaallink (klik op de link) of bankoverschrijving:', 20, boxY + 14)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setTextColor(...redColor)
+      doc.text('ING-betaalverzoek - ' + formatEurNl(totalIncl), 20, boxY + 21)
+    } else {
+      doc.text('Via bankoverschrijving naar onderstaande IBAN:', 20, boxY + 14)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setTextColor(...redColor)
+      doc.text(`Onder vermelding van ${invNumber}`, 20, boxY + 21)
+    }
+
+    // Betalingsoverzicht / Resterend bedrag note below box
+    if (invoiceType === 'deposit_30') {
+      const remainingAmount = Math.round((totalIncl / 0.3) * 0.7 * 100) / 100
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.setTextColor(...darkColor)
+      doc.text('Resterend bedrag', 14, boxY + 35)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...grayColor)
+      doc.text(`De resterende 70% (${formatEurNl(remainingAmount)} incl. btw) is verschuldigd na afronding van de verhuizing.`, 14, boxY + 41)
+    } else if (invoiceType === 'balance_70') {
+      const fullProjectIncl = Number(order.originalTotalIncl || Math.round((totalIncl / 0.7) * 100) / 100)
+      const depositIncl = Math.round((fullProjectIncl - totalIncl) * 100) / 100
+      const depositInvRef = order.depositInvRef || 'INV-aanbetaling'
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.setTextColor(...darkColor)
+      doc.text('Betalingsoverzicht', 14, boxY + 35)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...grayColor)
+      doc.text(`Totaal ${formatEurNl(fullProjectIncl)} incl. btw; aanbetaling gefactureerd: ${formatEurNl(depositIncl)} (${depositInvRef}).`, 14, boxY + 41)
+    } else if (invoiceType === 'extra_work') {
+      const origIncl = Number(order.originalTotalIncl || totalIncl)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.setTextColor(...darkColor)
+      doc.text('Betalingsoverzicht', 14, boxY + 35)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...grayColor)
+      doc.text(`Oorspronkelijke verhuizing: ${formatEurNl(origIncl)} incl. btw - volledig voldaan.`, 14, boxY + 41)
+    } else if (order.notes) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(...grayColor)
+      doc.text(doc.splitTextToSize(String(order.notes), 182), 14, boxY + 35)
+    }
+
+    // 3-Column Footer matching all uploaded Factuur PDFs
+    const footerY = 260
+    doc.setDrawColor(226, 232, 240)
+    doc.line(14, footerY - 5, 196, footerY - 5)
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(...darkColor)
+    doc.text('Moveit Maastricht', 14, footerY)
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.setTextColor(...grayColor)
+    doc.text('Dokter van Kleefstraat 46C', 14, footerY + 5)
+    doc.text('6217 JK Maastricht', 14, footerY + 9)
+    doc.text('Nederland', 14, footerY + 13)
+
+    doc.text('Bank:    ING Bank', 76, footerY)
+    doc.text('IBAN:    NL97 INGB 0108081591', 76, footerY + 5)
+    doc.text('BIC:      INGBNL2A', 76, footerY + 9)
+    doc.text('Naam:  Moveit Maastricht', 76, footerY + 13)
+
+    doc.text('BTW:     NL005133757B76', 144, footerY)
+    doc.text('KVK:     95153632', 144, footerY + 5)
+    doc.text('E-mail:  info@moveitmaastricht.nl', 144, footerY + 9)
+    doc.text('Web:     moveitmaastricht.nl', 144, footerY + 13)
+    doc.text('Tel:       +31 6 8409 4271', 144, footerY + 17)
 
     const safeCustomer = customer.replace(/[^a-zA-Z0-9]/g, '_')
-    doc.save('MoveIt_Invoice_' + ref + '_' + safeCustomer + '.pdf')
+    doc.save('Factuur_' + invNumber + '_' + safeCustomer + '.pdf')
     return true
   } catch (err) {
     console.error('Error generating invoice PDF:', err)

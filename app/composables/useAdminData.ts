@@ -60,21 +60,88 @@ export const useAdminData = () => {
     return companySettings.value
   }
 
-  // Fetch all orders from Supabase
+  // Fetch all orders from Supabase: instant lightweight index + first 10 full rows,
+  // then parallel background waves of 5 rows so /admin opens in ~1 second without blocking.
   const fetchOrders = async () => {
-    isLoading.value = true
+    const hasCache = allOrders.value.length > 0
+    if (!hasCache) {
+      isLoading.value = true
+    }
     error.value = null
     try {
-      const { data, error: err } = await supabase
+      const { data: lightRows, error: lightErr } = await supabase
         .from('orders')
-        .select('*')
+        .select('id, created_at, status, est_revenue, actual_revenue, operational_status, sales_status, payment_status')
         .order('created_at', { ascending: false })
         .limit(1000)
 
-      if (err) throw err
-      allOrders.value = data || []
-      saveOrdersCache(allOrders.value)
+      if (lightErr) throw lightErr
+
+      const totalRows = lightRows || []
+      const mergedById = new Map<string, any>()
+      // Preserve any already-cached full rows while updating top-level status/revenue
+      allOrders.value.forEach((r: any) => mergedById.set(r.id, r))
+      totalRows.forEach((r: any) => {
+        const existing = mergedById.get(r.id)
+        mergedById.set(r.id, existing ? { ...existing, ...r } : r)
+      })
+
+      if (totalRows.length > 0) {
+        allOrders.value = totalRows.map((r: any) => mergedById.get(r.id) || r)
+      }
+
       fetchCompanySettings()
+
+      const fetchChunk = async (chunkIds: string[]) => {
+        if (chunkIds.length === 0) return
+        try {
+          const { data: chunkData, error: chunkErr } = await supabase
+            .from('orders')
+            .select('*')
+            .in('id', chunkIds)
+          if (chunkErr) throw chunkErr
+          if (Array.isArray(chunkData)) {
+            chunkData.forEach((row: any) => mergedById.set(row.id, row))
+          }
+        } catch {
+          for (let i = 0; i < chunkIds.length; i += 1) {
+            const subId = chunkIds[i]
+            try {
+              const { data: subData } = await supabase
+                .from('orders')
+                .select('*')
+                .eq('id', subId)
+              if (Array.isArray(subData)) {
+                subData.forEach((row: any) => mergedById.set(row.id, row))
+              }
+            } catch {
+              // Keep lightweight row if a single row exceeds timeout
+            }
+          }
+        }
+      }
+
+      // Fetch first 6 recent orders immediately (3 parallel chunks of 2), then unblock UI
+      const firstChunks: string[][] = []
+      for (let offset = 0; offset < Math.min(6, totalRows.length); offset += 2) {
+        firstChunks.push(totalRows.slice(offset, offset + 2).map((r: any) => r.id))
+      }
+      await Promise.all(firstChunks.map(fetchChunk))
+      allOrders.value = totalRows.map((r: any) => mergedById.get(r.id) || r)
+      isLoading.value = false
+
+      // Fetch remaining orders in parallel waves of 5 chunks (2 rows each) in the background
+      const remainingChunks: string[][] = []
+      for (let offset = 6; offset < totalRows.length; offset += 2) {
+        remainingChunks.push(totalRows.slice(offset, offset + 2).map((r: any) => r.id))
+      }
+      const CONCURRENCY = 5
+      for (let i = 0; i < remainingChunks.length; i += CONCURRENCY) {
+        await Promise.all(remainingChunks.slice(i, i + CONCURRENCY).map(fetchChunk))
+        allOrders.value = totalRows.map((r: any) => mergedById.get(r.id) || r)
+      }
+
+      saveOrdersCache(allOrders.value)
     } catch (err: any) {
       console.error('Error fetching admin orders:', err)
       error.value = err
@@ -101,11 +168,19 @@ export const useAdminData = () => {
     estValue?: number
     customSchedule?: Record<string, string>
     images?: string[]
+    formData?: Record<string, any>
+    notes?: string
+    internalNotes?: Array<{ text: string; author: string; createdAt: string }>
     costs?: {
       labor?: number
+      vanRental?: number
       fuel?: number
+      packingMaterials?: number
+      parkingPermit?: number
+      liftRental?: number
       tolls?: number
       other?: number
+      customItems?: Array<{ label: string; amount: number }>
     }
   }) => {
     try {
@@ -117,6 +192,7 @@ export const useAdminData = () => {
       // Update in-memory and prepare payload
       const updatedFormData = {
         ...existingFormData,
+        ...(payload.formData || {}),
         operational_status: payload.operationalStatus || existing?.operational_status || existingFormData.operational_status || existing?.status,
         sales_status: payload.salesStatus || existing?.sales_status || existingFormData.sales_status,
         payment_status: payload.paymentStatus || existing?.payment_status || existingFormData.payment_status,
@@ -133,7 +209,9 @@ export const useAdminData = () => {
         actual_hours: (payload as any).actualHours ?? existing?.actual_hours ?? existingFormData.actual_hours,
         scheduled_time_slot: (payload as any).scheduledTimeSlot || existing?.scheduled_time_slot || existingFormData.scheduled_time_slot,
         invoice_number: (payload as any).invoiceNumber || existing?.invoice_number || existingFormData.invoice_number,
-        date: (payload as any).movingDate || existingFormData.date
+        date: (payload as any).movingDate || existingFormData.date,
+        notes: payload.notes !== undefined ? payload.notes : existingFormData.notes,
+        internal_notes: payload.internalNotes !== undefined ? payload.internalNotes : existingFormData.internal_notes
       }
 
       // Primary update payload: try top-level columns and fallback safely
@@ -429,13 +507,19 @@ export const useAdminData = () => {
         else paymentStatus = 'Not Invoiced'
       }
 
-      // Direct Costs & Job Contribution calculation
+      // Direct Costs & Job Contribution calculation (including Van Rental, Boxes/Packing, Permits, Lift & Custom Costs)
       const savedCosts = o.form_data?.job_costs || {}
       const laborCost = savedCosts.labor !== undefined ? Number(savedCosts.labor) : Math.round(revenue * 0.15)
+      const vanRentalCost = savedCosts.vanRental !== undefined ? Number(savedCosts.vanRental) : 0
       const fuelCost = savedCosts.fuel !== undefined ? Number(savedCosts.fuel) : Math.round(revenue * 0.08)
+      const packingMaterialsCost = savedCosts.packingMaterials !== undefined ? Number(savedCosts.packingMaterials) : 0
+      const parkingPermitCost = savedCosts.parkingPermit !== undefined ? Number(savedCosts.parkingPermit) : 0
+      const liftRentalCost = savedCosts.liftRental !== undefined ? Number(savedCosts.liftRental) : 0
       const tollsCost = savedCosts.tolls !== undefined ? Number(savedCosts.tolls) : 32
       const otherCost = savedCosts.other !== undefined ? Number(savedCosts.other) : 0
-      const totalDirectCosts = laborCost + fuelCost + tollsCost + otherCost
+      const customCostItems = Array.isArray(savedCosts.customItems) ? savedCosts.customItems : []
+      const customCostsSum = customCostItems.reduce((sum: number, item: any) => sum + Number(item?.amount || 0), 0)
+      const totalDirectCosts = laborCost + vanRentalCost + fuelCost + packingMaterialsCost + parkingPermitCost + liftRentalCost + tollsCost + otherCost + customCostsSum
       const jobContribution = Math.max(0, revenue - totalDirectCosts)
       const contributionPercent = revenue > 0 ? Math.round((jobContribution / revenue) * 100) : 75
 
@@ -469,9 +553,14 @@ export const useAdminData = () => {
         nextAction: o.next_action || (operationalStatus === 'Completed' ? 'Archived' : (operationalStatus === 'Confirmed' ? 'Schedule Driver' : 'Follow-up Call')),
         jobCosts: {
           labor: laborCost,
+          vanRental: vanRentalCost,
           fuel: fuelCost,
+          packingMaterials: packingMaterialsCost,
+          parkingPermit: parkingPermitCost,
+          liftRental: liftRentalCost,
           tolls: tollsCost,
           other: otherCost,
+          customItems: customCostItems,
           total: totalDirectCosts
         },
         contribution: jobContribution,
